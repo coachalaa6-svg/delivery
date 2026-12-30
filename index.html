@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b6e4f">
 <title>خط سير التوصيل</title>
 <meta name="claude:search" content="تطبيق لمندوب التوصيل يسجل فيه اسم العميل ورقمه وعنوانه وموقعه. يرتب الأوردرات حسب المنطقة والقرب ويفتح الاتجاهات في خرائط جوجل. Delivery route planner.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -43,6 +44,7 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <input id="addr" placeholder="العنوان وأقرب علامة (مسجد، صيدلية...)" aria-label="العنوان">
 <input id="mark" placeholder="علامة مميزة من العميل (مسجد، مدرسة، صيدلية...)" aria-label="العلامة المميزة">
 <input id="loc" placeholder="لوكيشن: لينك جوجل ماب أو 31.13,30.12" aria-label="اللوكيشن" dir="auto">
+<input id="support" type="tel" placeholder="رقم الدعم اللي على البوليصة" aria-label="رقم الدعم">
 <input id="amount" inputmode="decimal" placeholder="المبلغ المطلوب" aria-label="المبلغ">
 <textarea id="info" rows="4" placeholder="باقي بيانات البوليصة: الشركة، رقم الأوردر، المحتوى، تليفون تاني، ملاحظات" aria-label="باقي البيانات" style="width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
 <button class="wide" id="here">أنا عند العميل، خد مكاني</button>
@@ -50,6 +52,8 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 </details>
 <div id="list"></div>
 <div id="done"></div>
+<input id="rider" placeholder="اسمك (الطيار)" aria-label="اسم الطيار"><button class="go wide" id="summary">ابعت تقريري ومكاني لصاحب الشغل</button>
+<details id="keyBox"><summary>مفتاح قراية البوليصة (مرة واحدة)</summary><p><small>اعمله من aistudio.google.com/apikey والزقه هنا. بيتحفظ على موبايلك بس. صورة البوليصة بتتبعت لجوجل علشان تتقري.</small></p><input id="key" type="password" autocomplete="off" placeholder="API key" aria-label="مفتاح القراية" dir="ltr"></details>
 <details><summary>رقم واتساب صاحب الشغل</summary><input id="boss" type="tel" placeholder="01xxxxxxxxx" aria-label="رقم صاحب الشغل"></details>
 <details><summary>رتّب المناطق حسب خط سيرك</summary><div id="areas"></div>
 <input id="newArea" placeholder="منطقة جديدة" aria-label="منطقة جديدة"><button id="addArea" class="wide">ضيف المنطقة</button></details>
@@ -89,6 +93,13 @@ function toFile(u){const b=atob(u.split(',')[1]);return new File([Uint8Array.fro
 async function small(f){const im=await createImageBitmap(f),k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
 function wa(o){let n=digits(S.boss||'').replace(/\D/g,'');if(n[0]==='0')n='2'+n;const a=el('a','واتساب المدير','b');a.href='https://wa.me/'+n+'?text='+encodeURIComponent(report(o));a.target='_blank';a.rel='noopener';
  a.onclick=e=>{if(!n){e.preventDefault();say('اكتب رقم صاحب الشغل تحت.')}};return a}
+function help(o){const r=el('div','','row'),boss=digits(S.boss||'').replace(/[^\d+]/g,''),sup=digits(o.support||'').replace(/[^\d+]/g,'');r.style.marginTop='6px';
+ r.append(sup?tel('اتصل بالدعم',sup):btn('مفيش رقم دعم',()=>say('دوس عدّل واكتب رقم الدعم.')),boss?tel('اتصل بصاحب الشغل',boss):btn('رقم صاحب الشغل',()=>say('اكتب رقم صاحب الشغل تحت.')));
+ let n=boss[0]==='0'?'2'+boss:boss.replace('+','');
+ const w=el('a','بلّغ بمشكلة واتساب','b');w.target='_blank';w.rel='noopener';
+ w.href='https://wa.me/'+n+'?text='+encodeURIComponent(['عندي مشكلة في الأوردر ده:','العميل: '+o.name,'التليفون: '+o.phone,'العنوان: '+o.area+'، '+o.addr,'المبلغ: '+(o.amount||''),o.info||''].filter(Boolean).join('\n'));
+ w.onclick=e=>{if(!n){e.preventDefault();say('اكتب رقم صاحب الشغل تحت.')}};r.append(w);return r}
+function tel(t,n){const a=call(n);a.textContent=t;return a}
 function renderDone(){
  const list=S.done||[];$('done').replaceChildren();if(!list.length)return;
  $('done').append(el('h2','خلصت ('+list.length+')'));
@@ -106,7 +117,7 @@ function renderDone(){
    wa(o),btn('انسخ التقرير',()=>copy(report(o))),
    btn('رجّعه للقايمة',()=>{S.done=S.done.filter(x=>x!==o);S.orders.push(o);save();render()}),
    btn('امسحه',()=>{S.done=S.done.filter(x=>x!==o);save();render()}));
-  d.append(paid,el('small','تغيير الصورة:'),pic,r);$('done').append(d)})}
+  d.append(paid,el('small','تغيير الصورة:'),pic,r,help(o));$('done').append(d)})}
 function call(n){const a=el('a','اتصل','b');a.href='tel:'+n;a.target='_top';return a}
 async function copy(t){try{await navigator.clipboard.writeText(t);say('اتنسخ.')}catch(e){say('انسخه بإيدك: '+t)}}
 function earlier(o){const l=sorted(S.orders),p=l[l.indexOf(o)-1];if(!p||p.area!==o.area)return say('هو أول واحد في منطقته.');
@@ -133,8 +144,8 @@ function render(){
   const r=el('div','','row');
   r.append(link('وديني',mapUrl(o),'go'),call(o.phone),btn('انسخ الرقم',()=>copy(o.phone)),btn('قدّمه',()=>earlier(o)),
    btn('اتسلّم',()=>finish(o,'اتسلّم',o.amount||'')),btn('مرتجع',()=>finish(o,'مرتجع','')),
-   btn('عدّل',()=>{editing=o;for(const k of ['phone','name','area','addr','loc','amount','info','mark'])$(k).value=o[k]||'';$('add').textContent='احفظ التعديل';document.querySelector('details').open=true;scrollTo(0,0)}));
-  if(o.info)d.append(el('small',o.info));d.append(r);$('list').append(d)});
+   btn('عدّل',()=>{editing=o;for(const k of ['phone','name','area','addr','loc','amount','info','mark','support'])$(k).value=o[k]||'';$('add').textContent='احفظ التعديل';document.querySelector('details').open=true;scrollTo(0,0)}));
+  if(o.info)d.append(el('small',o.info));d.append(r,help(o));$('list').append(d)});
  renderDone();
  drawMap(list);
  $('boss').value=S.boss||'';$('boss').oninput=()=>{S.boss=$('boss').value;save();renderDone()};
@@ -148,7 +159,7 @@ $('here').onclick=()=>{
  if(!navigator.geolocation)return fail();
  navigator.geolocation.getCurrentPosition(p=>{$('loc').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);say('اتحط مكانك. دوس حفظ أو ضيف.')},fail,{enableHighAccuracy:true,timeout:10000})};
 $('add').onclick=()=>{
- const o={};for(const k of ['phone','name','area','addr','loc','amount','info','mark'])o[k]=$(k).value.trim();
+ const o={};for(const k of ['phone','name','area','addr','loc','amount','info','mark','support'])o[k]=$(k).value.trim();
  o.phone=digits(o.phone);
  if(!o.name||!o.addr)return say('اكتب اسم العميل وعنوانه.');
  const near=S.orders.filter(x=>x!==editing&&x.area===o.area);
@@ -156,33 +167,48 @@ $('add').onclick=()=>{
  if(editing)Object.assign(editing,o);else S.orders.push(o);
  if(o.phone)S.clients[o.phone]={name:o.name,area:o.area,addr:o.addr,loc:o.loc,mark:o.mark};
  editing=null;$('add').textContent='ضيف الأوردر';
- for(const k of ['phone','name','addr','loc','amount','info','mark'])$(k).value='';
+ for(const k of ['phone','name','addr','loc','amount','info','mark','support'])$(k).value='';
  say(near.length?'خد بالك: عندك كمان '+near.length+' في '+o.area+' ('+near.map(x=>x.name).join('، ')+')':'اتحفظ.');
  save();render()};
 $('addArea').onclick=()=>{const a=$('newArea').value.trim();if(a&&!S.areas.includes(a)){S.areas.push(a);$('newArea').value='';save();render()}};
 render();
-const norm=t=>(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ');
-async function shrink(f){const im=await createImageBitmap(f),k=Math.min(1,2200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
-(async()=>{
- const sample=window.claude&&await window.claude.use('sample');
- let ok=false;try{ok=!!sample&&!!(await sample.limits()).images}catch(e){}
- if(!ok){$('snapL').style.display=$('galL').style.display='none';return}
- $('snap').onchange=$('gal').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;e.target.value='';
-  if(editing)return say('احفظ التعديل الأول وبعدين صوّر.');
-  say('بقرا البوليصة...');$('snap').disabled=$('gal').disabled=true;shot=null;
-  try{
-   const r=await sample.json('الصورة بوليصة شحن مصرية. اقرا بيانات المستلم ورد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","info":""}. info: كل الكلام التاني اللي على البوليصة سطر لكل معلومة (الشركة، رقم الأوردر أو الشحنة، التاريخ، المحتوى، المقاس، عدد القطع، تليفون تاني، الملاحظات). area لازم تكون واحدة من: '+S.areas.join('، ')+'، أو فاضية لو مش واضح. أي حاجة مش مقروءة سيبها فاضية ومتخمنش.',{images:[await shrink(f)],modelTier:'complex',cache:false});
-   for(const k of ['name','phone','addr','amount','info'])$(k).value=String(r[k]||'');
-   $('phone').value=digits($('phone').value);$('loc').value=$('mark').value='';
-   shot=await small(f);
-   const a=S.areas.find(x=>norm(x)===norm(String(r.area||'')));
-   if(a)$('area').value=a;
-   const c=S.clients[$('phone').value];if(c){$('loc').value=c.loc||'';$('mark').value=c.mark||'';if(!a)$('area').value=c.area}
-   say('راجع الرقم والمبلغ'+(a||c?'':' واختار المنطقة')+' وبعدين دوس ضيف الأوردر.');
-  }catch(e){say('معرفتش أقرا الصورة. صوّر من قريب في نور كويس، أو اكتب البيانات بإيدك.')}
-  $('snap').disabled=$('gal').disabled=false}
-})();
+$('rider').value=S.rider||'';$('rider').oninput=()=>{S.rider=$('rider').value;save()};
+$('summary').onclick=()=>{let n=digits(S.boss||'').replace(/\D/g,'');if(!n)return say('اكتب رقم صاحب الشغل الأول.');if(n[0]==='0')n='2'+n;
+ const send=p=>{const d=S.done||[],ok=d.filter(o=>o.status!=='مرتجع'),sum=d.reduce((t,o)=>t+(parseFloat(digits(String(o.paid||'')))||0),0);
+  location.href='https://wa.me/'+n+'?text='+encodeURIComponent(['تقرير '+(S.rider||'الطيار'),new Date().toLocaleString('ar-EG'),'اتسلم: '+ok.length,'مرتجع: '+(d.length-ok.length),'فاضل: '+S.orders.length,'المبالغ المستلمة: '+sum+' ج',p?'مكاني: https://maps.google.com/?q='+p.coords.latitude+','+p.coords.longitude:'مكاني: مش متاح'].join('\n'))};
+ say('بحدد مكانك...');navigator.geolocation.getCurrentPosition(send,()=>send(),{enableHighAccuracy:true,timeout:10000})};
+const norm=t=>(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+const MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+$('key').value=S.key||'';$('key').oninput=()=>{S.key=$('key').value.trim();save()};
+async function shrink(f){const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8).split(',')[1]}
+async function read(img){
+ const q='الصورة بوليصة شحن مصرية. رد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","support":"","info":""}. phone رقم المستلم. support رقم خدمة العملاء أو الدعم أو الشركة، مش رقم المستلم. area واحدة من: '+S.areas.join('، ')+' أو فاضية. info باقي الكلام المهم سطر لكل معلومة. اللي مش مقروء سيبه فاضي ومتخمنش.';
+ let status=0;
+ for(const m of MODELS){
+  const stop=new AbortController(),t=setTimeout(()=>stop.abort(),25000);
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:q},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json'}})});
+   status=r.status;
+   if(r.ok){const j=await r.json();return JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''))}
+   if(status!==404)break}
+  finally{clearTimeout(t)}
+ }
+ throw new Error(status)}
+$('snap').onchange=$('gal').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ if(editing)return say('احفظ التعديل الأول وبعدين صوّر.');
+ if(!S.key){$('keyBox').open=true;$('keyBox').scrollIntoView();return say('حط مفتاح القراية الأول.')}
+ say('بقرا البوليصة...');$('snap').disabled=$('gal').disabled=true;shot=null;
+ try{
+  shot=await small(f);
+  const r=await read(await shrink(f));
+  for(const k of ['name','phone','addr','amount','support','info'])$(k).value=String(r[k]||'');
+  $('phone').value=digits($('phone').value);$('loc').value=$('mark').value='';
+  const a=S.areas.find(x=>norm(x)===norm(String(r.area||'')));if(a)$('area').value=a;
+  const c=S.clients[$('phone').value];if(c){$('loc').value=c.loc||'';$('mark').value=c.mark||'';if(!a)$('area').value=c.area}
+  say('راجع الأرقام والمبلغ'+(a||c?'':' واختار المنطقة')+' وبعدين دوس ضيف الأوردر.');
+ }catch(x){const n=+x.message;say(n===429?'خلصت حصة القراية المجانية دلوقتي. جرب بعد شوية أو اكتب بإيدك.':n===400||n===401||n===403?'المفتاح مش مقبول. راجعه. (خطأ '+n+')':'معرفتش أقرا الصورة. راجع النت وصوّر تاني، أو اكتب بإيدك.'+(n?' (خطأ '+n+')':''))}
+ $('snap').disabled=$('gal').disabled=false};
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </body>
 </html>
