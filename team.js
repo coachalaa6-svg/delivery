@@ -119,7 +119,15 @@ function manager(){
  if(window.maplibregl)try{live=new maplibregl.Map({container:area,style:'https://tiles.openfreemap.org/styles/liberty',center:[30.12,31.15],zoom:11});live.addControl(new maplibregl.NavigationControl(),'top-left')}catch{area.hidden=true}else area.hidden=true;panel.prepend($('msg'));
  load();setInterval(load,15000)}
 
+// لو الصوت راجع خام من غير رأس WAV نضيفه
+const wav=a=>{if(a.startsWith('UklGR'))return 'data:audio/wav;base64,'+a;const p=atob(a),n=p.length,h=new DataView(new ArrayBuffer(44)),t=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+ t(0,'RIFF');h.setUint32(4,36+n,true);t(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);t(36,'data');h.setUint32(40,n,true);
+ return 'data:audio/wav;base64,'+btoa(String.fromCharCode(...new Uint8Array(h.buffer))+p)};
+async function loadVoice(){if(S.tts===1)return;
+ try{const all={};for(let i=0;i<CLIPS.length;i++)all[CLIPS[i][0]]=wav((await api('voice',{i})).audio);S.voice=all;S.tts=1;save();say('صوت التوجيه الجديد جاهز')}catch{setTimeout(loadVoice,70000)}}
+
 function driver(){
+ loadVoice();
  // الشاشة تفضل منورة علشان المكان يفضل يتبعت
  const awake=()=>{if(!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};awake();document.addEventListener('visibilitychange',awake);
  // مفتاح القراية محفوظ في Cloudflare، الطيار مش محتاج يكتب حاجة
@@ -176,7 +184,7 @@ function driver(){
  for(const x of [...main.children]){if(['H1','SMALL'].includes(x.tagName)||x.id==='msg'||x.id==='logo')continue;
   const has=q=>x.matches(q)||x.querySelector(q);let k='list';
   if(x===nd)k='new';else if(x.id==='done')k='money';else if(x===contact||x===d||x.textContent.includes('تسجيل خروج')||x.textContent.startsWith('ابعت تقريري'))k='more';
-  else if(has('#areas')||has('#rider')||has('#keyBox')||has('#boss'))x.style.display='none';
+  else if(has('#voices')||has('#areas')||has('#rider')||has('#keyBox')||has('#boss'))x.style.display='none';
   panes[k][0].append(x)}
  panes.more[0].prepend(bell());d.open=true;const tb=panes.more[1];c.box.onNew=()=>{if(panes.more[0].hidden)tb.textContent='🔴 رسالة جديدة'};tb.addEventListener('click',()=>tb.textContent='💬 المدير');
  const h=document.querySelector('main h1');h&&h.after(stats);c.show(cache.messages);paint();if(h)h.after($('msg'));
