@@ -12,9 +12,10 @@ const out=()=>btn('تسجيل خروج',quit,'wide');
 
 function login(){
  const m=field('اسم المستخدم'),p=field('كلمة السر','password'),e=el('p');
- gate.replaceChildren(el('h1','تسجيل الدخول'),m,p,btn('دخول',async()=>{
-  try{const j=await api('login',{name:m.value,pass:p.value});localStorage.setItem('me',JSON.stringify(j));location.reload()}
-  catch(x){e.textContent=x.message||'راجع النت'}},'go wide'),e);
+ const go=async action=>{try{const j=await api(action,{name:m.value,pass:p.value});localStorage.setItem('me',JSON.stringify(j));location.reload()}
+  catch(x){e.textContent=x.message||'راجع النت'}};
+ gate.replaceChildren(el('h1','تسجيل الدخول'),m,p,btn('دخول',()=>go('login'),'go wide'),
+  el('p','صاحب شركة وأول مرة؟ اكتب اسم وكلمة سر فوق ودوس:'),btn('إنشاء حساب مدير',()=>go('register'),'wide'),e);
  document.body.append(gate)}
 
 function chat(driver,refresh){
