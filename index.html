@@ -35,12 +35,12 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 </style>
 </head>
 <body>
-<div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="wide" id="navFollow">رجّع الخريطة لمكاني</button><button class="go wide" id="navStop">وقف التوجيه</button></div>
+<div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="wide" id="navFollow">رجّع الخريطة لمكاني</button><div class="row"><button id="navPause">إيقاف مؤقت</button><button class="go" id="navStop">إلغاء التوجيه</button></div></div>
 <main>
-<h1>خط سير التوصيل</h1><small>نسخة 11</small>
+<h1>خط سير التوصيل</h1><small>نسخة 12</small>
 <div id="msg" role="status" style="position:sticky;top:0;z-index:1000"></div>
 <div id="map" dir="ltr" style="height:320px;border-radius:10px"></div>
-<p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><select id="mode" aria-label="رايح بإيه"><option value="car">موتوسيكل أو عربية</option><option value="foot">على رجلي</option></select>
+<p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><select id="mode" aria-label="رايح بإيه"><option value="moto">موتوسيكل 🏍️</option><option value="car">عربية 🚗</option><option value="foot">على رجلي 🚶</option></select>
 <button class="go wide" id="start">ابدأ التوصيل من مكاني</button><p></p><button class="wide" id="locate">مكاني على الخريطة ورتّب من عندي</button>
 <details open><summary>أوردر جديد</summary>
 <label class="go wide" id="snapL" style="display:block;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px">افتح الكاميرا وصوّر البوليصة<input id="snap" type="file" accept="image/*" capture="environment" hidden></label>
@@ -211,30 +211,37 @@ function phrase(st){const m=st.maneuver,d=m.modifier||'';
  return side?(d.startsWith('slight')?'خليك ناحية ال':'خش ')+side:'كمل على طول'}
 async function route(p){
  if(busy||Date.now()-lastReq<15000)return;busy=true;lastReq=Date.now();
- try{const r=await fetch('https://routing.openstreetmap.de/routed-'+(S.mode||'car')+'/route/v1/driving/'+p[1]+','+p[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson&steps=true'),j=await r.json(),rt=j.routes[0];
+ try{const r=await fetch('https://routing.openstreetmap.de/routed-'+(S.mode==='foot'?'foot':'car')+'/route/v1/driving/'+p[1]+','+p[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson&steps=true'),j=await r.json(),rt=j.routes[0];
   if(watch===null)return;
+  S.route={to:dest.join(),path:rt.geometry.coordinates.map(c=>[c[1],c[0]]),steps:rt.legs[0].steps.map(x=>({maneuver:x.maneuver}))};save();
   path=rt.geometry.coordinates.map(c=>[c[1],c[0]]);steps=rt.legs[0].steps;si=1;warned=-1;
   drawRoute(path);
   speak('الطريق '+(rt.distance/1000).toFixed(1)+' كيلو')}
- catch(e){$('navText').textContent='مش قادر أجيب الطريق. راجع النت، أو استخدم زرار جوجل ماب.'}
+ catch(e){if(path.length)$('navText').textContent='النت فاصل، ماشيين على الطريق المحفوظ';
+  else if(S.route&&S.route.to===dest.join()&&watch!==null){path=S.route.path;steps=S.route.steps;si=1;warned=-1;drawRoute(path);$('navText').textContent='النت فاصل، ده الطريق المحفوظ'}
+  else $('navText').textContent='أول مرة محتاجة نت علشان أجيب الطريق.'}
  finally{busy=false}}
+const ICON={moto:'🏍️',car:'🚗',foot:'🚶'};
 function move(g){
- const p=[g.coords.latitude,g.coords.longitude];me=p;fit();
- if(g.coords.speed>1.2&&g.coords.heading!=null)head=g.coords.heading;else if(prev&&meters(p,prev)>20)head=(Math.atan2((p[1]-prev[1])*.86,p[0]-prev[0])*180/Math.PI+360)%360;
- if(!car){const d=document.createElement('div');d.innerHTML='<svg class="arrow" viewBox="0 0 48 48"><path d="M24 3 42 43 24 33 6 43Z" fill="#1a73e8" stroke="#fff" stroke-width="3"/></svg>';car=new maplibregl.Marker({element:d,rotationAlignment:'map'}).setLngLat(ll(p)).addTo(map)}
- car.setLngLat(ll(p)).setRotation(head);
- if(follow){if(moving)map.easeTo({center:ll(p),bearing:head,pitch:55,zoom:Math.max(map.getZoom(),17),offset:[0,map.getContainer().clientHeight*.2],duration:900});
-  else map.fitBounds(new maplibregl.LngLatBounds(ll(p),ll(p)).extend(ll(dest)),{padding:60,maxZoom:17,duration:0})}
- if(g.coords.accuracy>100){$('navText').textContent='إشارة الـ GPS ضعيفة...';return}
- if(meters(p,dest)<(coords(cur.loc)?40:60)){speak(coords(cur.loc)?'وصلت':'وصلت المنطقة، كلم العميل');showInfo();stopNav(true);return}
- if(!path.length||path.length>1&&Math.min(...path.slice(1).map((b,i)=>segDist(p,path[i],b)))>60)return void route(p);
- if(!prev)prev=p;
- if(!(g.coords.speed>1.2)&&meters(p,prev)<Math.max(20,g.coords.accuracy)){if(!moving)$('navText').textContent='الطريق جاهز، اتحرك وأنا أوجهك';return}
- prev=p;moving=true;
+ if(paused)return;
+ const p=[g.coords.latitude,g.coords.longitude],acc=g.coords.accuracy,speed=g.coords.speed||0;fit();
+ if(!car){if(acc>100){$('navText').textContent='إشارة الـ GPS ضعيفة...';return}
+  const d=document.createElement('div');d.textContent=ICON[S.mode||'moto'];d.style.cssText='width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #1a73e8;box-shadow:0 2px 6px #0008;font-size:26px;display:flex;align-items:center;justify-content:center';
+  me=prev=p;car=new maplibregl.Marker({element:d}).setLngLat(ll(p)).addTo(map);
+  map.fitBounds(new maplibregl.LngLatBounds(ll(p),ll(p)).extend(ll(dest)),{padding:60,maxZoom:17,duration:0})}
+ else{
+  const step=meters(p,prev),need=speed>1.5?8:Math.max(35,acc*1.5);
+  if(acc<=50&&step>need){head=g.coords.heading!=null&&speed>1.5?g.coords.heading:(Math.atan2((p[1]-prev[1])*.86,p[0]-prev[0])*180/Math.PI+360)%360;
+   me=prev=p;moving=true;car.setLngLat(ll(p));
+   if(follow)map.easeTo({center:ll(p),bearing:head,pitch:55,zoom:Math.max(map.getZoom(),17),offset:[0,map.getContainer().clientHeight*.2],duration:900})}
+  else if(path.length){if(!moving)$('navText').textContent='الطريق جاهز، اتحرك وأنا أوجهك';return}}
+ if(meters(me,dest)<(coords(cur.loc)?40:60)){speak(coords(cur.loc)?'وصلت':'وصلت المنطقة، كلم العميل');showInfo();stopNav(true);return}
+ if(!path.length||path.length>1&&Math.min(...path.slice(1).map((b,i)=>segDist(me,path[i],b)))>60)route(me);
+ if(!moving){if(path.length)$('navText').textContent='الطريق جاهز، اتحرك وأنا أوجهك';return}
+ if(!path.length||si>=steps.length)return;
  const at=i=>[steps[i].maneuver.location[1],steps[i].maneuver.location[0]];
- while(si<steps.length-1&&meters(p,at(si+1))+40<meters(at(si),at(si+1))&&meters(p,at(si))>45)si++;
- if(si>=steps.length)return;
- const d=meters(p,at(si)),t=phrase(steps[si]);
+ while(si<steps.length-1&&meters(me,at(si+1))+40<meters(at(si),at(si+1))&&meters(me,at(si))>45)si++;
+ const d=meters(me,at(si)),t=phrase(steps[si]);
  if(d<40){speak(t);si++}
  else if(d<200&&warned!==si){warned=si;speak('بعد '+Math.round(d/10)*10+' متر '+t)}
  else $('navText').textContent='بعد '+Math.round(d)+' متر: '+t}
@@ -242,7 +249,7 @@ async function nav(o){
  const c=pt(o);
  if(!map)return say('الخريطة مش محملة. راجع النت وحدّث.');
  if(!c)return say('مكان العميل مش محدد. دوس عدّل، وحدد مكانه على الخريطة.');
- stopNav();cur=o;$('navInfo').style.display='none';$('navHere').style.display='';$('navCall').textContent='اتصل';$('navCall').className='b';$('navWho').textContent=o.name.split(/\/|ORD-/)[0].trim()+' — '+o.area;follow=true;prev=null;moving=false;$('navCall').href='tel:'+o.phone;dest=c;lastReq=0;
+ stopNav();cur=o;$('navInfo').style.display='none';$('navHere').style.display='';$('navCall').textContent='اتصل';$('navCall').className='b';$('navWho').textContent=o.name.split(/\/|ORD-/)[0].trim()+' — '+o.area;follow=true;prev=null;moving=false;paused=false;$('navPause').textContent='إيقاف مؤقت';$('navCall').href='tel:'+o.phone;dest=c;lastReq=0;
  $('map').classList.add('full');$('navBar').style.display='block';fit();map.resize();map.jumpTo({center:ll(dest),zoom:15});marks.forEach(m=>m.remove());marks=[];mark(o);
  speak(coords(o.loc)?'يلا بينا':'هوديك المنطقة بس، كلم العميل لما توصل');
  drawRoute([]);
@@ -265,8 +272,9 @@ let tour=false,cur=null,follow=true,prev=null,moving=false;
 function fit(){const h=$('navBar').offsetHeight+16;if($('map').style.bottom!==h+'px'){$('map').style.bottom=h+'px';map.resize()}}
 if(map)map.on('dragstart',()=>follow=false);
 $('navFollow').onclick=()=>{follow=true;if(me)map.easeTo({center:ll(me),zoom:17,bearing:head,pitch:55})};
-$('mode').value=S.mode||'car';$('mode').onchange=()=>{S.mode=$('mode').value;save();path=[];lastReq=0};
-let flag=null,head=0;
+$('mode').value=S.mode||'moto';$('mode').onchange=()=>{S.mode=$('mode').value;save();path=[];lastReq=0};
+let flag=null,head=0,paused=false;
+$('navPause').onclick=()=>{if(watch===null)return;paused=!paused;$('navPause').textContent=paused?'كمل التوجيه':'إيقاف مؤقت';if(paused){try{speechSynthesis.cancel()}catch(e){}$('navText').textContent='التوجيه واقف مؤقتاً'}else $('navText').textContent='كملنا'};
 function mark(o){if(flag)flag.remove();const d=document.createElement('div');d.className='pin';d.textContent=o.name.split(/\/|ORD-/)[0].trim()||'العميل';
  flag=new maplibregl.Marker({element:d,anchor:'bottom'}).setLngLat(ll(dest)).addTo(map)}
 function showInfo(){if(!cur)return;
