@@ -105,6 +105,7 @@ const BASE={'الكنايس':[31.185899,30.204857],'معمل القزاز':[31.1
 function areaPoint(a){const k=Object.values(S.clients).filter(c=>c.area===a).map(c=>coords(c.loc)).filter(Boolean);
  if(k.length)return[0,1].map(i=>k.reduce((t,p)=>t+p[i],0)/k.length);return(S.centers||{})[a]||BASE[a]||null}
 const pt=o=>coords(o.loc)||areaPoint(o.area);
+window.setPos=p=>{const first=!me;me=p;if(first)render()};
 function sorted(list){
  if(me){let left=list.filter(pt),last=me,out=[];
   while(left.length){left.sort((x,y)=>dist(pt(x),last)-dist(pt(y),last));const o=left.shift();last=pt(o);out.push(o)}
@@ -190,10 +191,12 @@ function render(){
   if(o.area!==prev){prev=o.area;$('list').append(el('h2',o.area+' ('+list.filter(x=>x.area===prev).length+')'))}
   const d=el('div','','o');
   d.append(el('p',(i+1)+'. '+o.name+' — '+o.addr+(o.mark?' (عند '+o.mark+')':'')),el('small',o.phone+(o.amount?' | المبلغ: '+o.amount:'')+(coords(o.loc)?'':' (من غير إحداثيات)')));
+  const key=x=>{const c=coords(x.loc);return c?c.map(v=>v.toFixed(3)).join():x.area+'|'+x.addr.trim()},same=list.filter(x=>key(x)===key(o)).length;
+  if(same>1)d.prepend(el('p','📍 '+same+' أوردرات في نفس المكان'));
   const r=el('div','','row');
   r.append(btn('وديني',()=>nav(o),'go'),link('جوجل ماب',mapUrl(o)),call(o.phone),btn('انسخ الرقم',()=>copy(o.phone)),
    btn('اتسلّم',()=>finish(o,'اتسلّم',o.amount||'')),btn('مرتجع',()=>finish(o,'مرتجع','')),
-   btn('عدّل',()=>{editing=o;for(const k of ['phone','name','area','addr','loc','amount','info','mark','support'])$(k).value=o[k]||'';$('add').textContent='احفظ التعديل';document.querySelector('details').open=true;scrollTo(0,0)}));
+   btn('عدّل',()=>{editing=o;window.onEdit&&onEdit();for(const k of ['phone','name','area','addr','loc','amount','info','mark','support'])$(k).value=o[k]||'';$('add').textContent='احفظ التعديل';document.querySelector('details').open=true;scrollTo(0,0)}));
   if(o.info)d.append(el('small',o.info));d.append(r,help(o));$('list').append(d)});
  renderDone();
  drawMap(list);
@@ -369,6 +372,7 @@ $('snap').onchange=$('gal').onchange=async e=>{
   shot=await small(f);
   const r=await read(await shrink(f));
   for(const k of ['name','phone','addr','amount','support','info'])$(k).value=String(r[k]||'');
+   window.onRead&&onRead();
   $('phone').value=digits($('phone').value);$('name').value=$('name').value.split(/\/|ORD-/)[0].trim();$('loc').value=$('mark').value='';
   const a=S.areas.find(x=>norm(x)===norm(String(r.area||'')));if(a)$('area').value=a;
   const c=S.clients[$('phone').value];if(c){$('loc').value=c.loc||'';$('mark').value=c.mark||'';if(!a)$('area').value=c.area}
