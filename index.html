@@ -353,7 +353,7 @@ async function read(img){
  let status=0;
  for(const m of MODELS){
   const stop=new AbortController(),t=setTimeout(()=>stop.abort(),25000);
-  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:q},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  try{const r=await (window.readApi||((u,o)=>fetch(u,o)))('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:q},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json'}})});
    status=r.status;
    if(r.ok){const j=await r.json();return JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''))}
    if(status!==404)break}
@@ -363,7 +363,7 @@ async function read(img){
 $('snap').onchange=$('gal').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value='';
  if(editing)return say('احفظ التعديل الأول وبعدين صوّر.');
- if(!S.key){$('keyBox').open=true;$('keyBox').scrollIntoView();return say('حط مفتاح القراية الأول.')}
+ if(!S.key&&!window.readApi){$('keyBox').open=true;$('keyBox').scrollIntoView();return say('حط مفتاح القراية الأول.')}
  say('بقرا البوليصة...');$('snap').disabled=$('gal').disabled=true;shot=null;
  try{
   shot=await small(f);

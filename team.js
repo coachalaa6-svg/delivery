@@ -27,32 +27,51 @@ function chat(driver,refresh){
   try{await api('send',{driver,body});i.value='';refresh()}catch{say('الرسالة ماتبعتتش')}},'go wide'));
  return{box,show}}
 
+async function thumb(f){const im=await createImageBitmap(f),k=Math.min(1,320/Math.max(im.width,im.height)),c=el('canvas');
+ c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
+
 function manager(){
- const list=el('div'),chats={},name=field('اسم الطيار'),pass=field('كلمة سر (8 على الأقل)'),add=el('details');
- const row=(o,s)=>el('p',[s,o.name,o.phone,o.area,o.addr,(o.paid||o.amount||'0')+' ج'].filter(Boolean).join(' | '));
- const load=async()=>{let r;try{r=await api('admin')}catch{return say('مش قادر أحدث البيانات، راجع النت')}
+ const pics={},mine=field('رقم واتساب التواصل بتاعك','tel');let full=true;
+ function form(d){const x=el('details'),n=field('اسم الطيار'),pw=field('كلمة سر (8 على الأقل)'),ph=field('رقم تليفونه','tel'),no=field('ملاحظات (العربية، العنوان...)'),f=field('','file');
+  f.accept='image/*';let photo;f.onchange=async()=>{if(f.files[0])photo=await thumb(f.files[0])};
+  x.append(el('summary',d?'تعديل البيانات':'ضيف طيار'),...(d?[]:[n,pw]),ph,no,el('small','صورة الطيار (اختياري)'),f,btn('احفظ',async()=>{
+   try{await api(d?'editDriver':'addDriver',{driver:d&&d.id,name:n.value,pass:pw.value,phone:ph.value,note:no.value,photo});
+    say('اتحفظ');if(!d){n.value=pw.value=ph.value=no.value=f.value='';photo=undefined}full=true;load()}catch(e){say(e.message)}},'go wide'));
+  if(d){ph.value=d.phone||'';no.value=d.note||''}return x}
+ const list=el('div'),chats={};
+ const row=(o,s)=>el('p',[s,o.name,o.phone,o.area,o.addr,o.support?'خدمة العملاء: '+o.support:'',(o.paid||o.amount||'0')+' ج'].filter(Boolean).join(' | '));
+ const load=async()=>{let r;try{r=await api('admin',{full});full=false}catch{return say('مش قادر أحدث البيانات، راجع النت')}
+  if(r.phone&&!mine.value&&document.activeElement!==mine)mine.value=r.phone;
   for(const d of r.drivers){
+   if(d.photo)pics[d.id]=d.photo;
    let c=chats[d.id];
    if(!c){const card=el('details','','o'),head=el('summary'),body=el('div'),ch=chat(d.id,load);
-    card.append(head,body,ch.box);list.append(card);c=chats[d.id]={head,body,ch}}
+    card.append(head,body,form(d),ch.box);list.append(card);c=chats[d.id]={head,body,ch}}
    const data=JSON.parse(d.data||'{}'),orders=data.orders||[],done=data.done||[],back=done.filter(o=>o.status==='مرتجع');
    c.head.textContent=`${d.name}: معاه ${orders.length}، سلّم ${done.length-back.length}، مرتجع ${back.length}`;
    const where=d.lat?link('آخر مكان على الخريطة',`https://maps.google.com/?q=${d.lat},${d.lng}`,'go wide'):el('p','لسه مابعتش مكانه');
-   c.body.replaceChildren(where,el('small',d.seen?'آخر تحديث للمكان: '+new Date(d.seen).toLocaleString('ar-EG'):''),
+   const img=el('img');img.src=pics[d.id]||'';img.hidden=!pics[d.id];img.style.cssText='width:96px;height:96px;object-fit:cover;border-radius:50%';
+   c.body.replaceChildren(img,el('p',[d.phone,d.note].filter(Boolean).join(' | ')),...(d.phone?[link('اتصل بالطيار','tel:'+d.phone,'wide')]:[]),where,el('small',d.seen?'آخر تحديث للمكان: '+new Date(d.seen).toLocaleString('ar-EG'):''),
     ...orders.map(o=>row(o,'معاه')),...done.map(o=>row(o,o.status)));
    c.ch.show(r.messages)}};
- add.append(el('summary','ضيف طيار'),name,pass,btn('ضيف',async()=>{
-  try{await api('addDriver',{name:name.value,pass:pass.value});name.value=pass.value='';say('اتضاف');load()}catch(x){say(x.message)}},'go wide'));
- panel.append(el('h1','متابعة الطيارين'),add,list,out());document.body.append(panel);panel.prepend($('msg'));
+ panel.append(el('h1','متابعة الطيارين'),mine,btn('احفظ رقمي',async()=>{try{await api('setPhone',{phone:mine.value});say('اتحفظ، هيظهر عند طياريك')}catch(e){say(e.message)}},'go wide'),form(),list,out());document.body.append(panel);panel.prepend($('msg'));
  load();setInterval(load,15000)}
 
 function driver(){
- const push=async()=>{try{const r=await api('sync',{data:{orders:S.orders,done:S.done||[]},...pos});c.show(r.messages)}catch{}};
+ // مفتاح القراية محفوظ في Cloudflare، الطيار مش محتاج يكتب حاجة
+ $('keyBox').hidden=true;
+ window.readApi=(u,o)=>fetch(URL_,{method:'POST',signal:o.signal,headers:{'content-type':'application/json'},
+  body:JSON.stringify({action:'read',token:me.token,model:u.split('/models/')[1].split(':')[0],req:o.body})});
+ let full=true;const contact=el('a','تواصل مع المدير','b go wide');contact.target='_blank';contact.hidden=true;
+ const apply=p=>{S.rider=p.name;S.riderPhone=p.phone||'';if(p.photo)S.riderImg=p.photo;if(p.boss)S.boss=p.boss;old();
+  $('rider').value=S.rider;$('riderPhone').value=S.riderPhone;if(S.riderImg){$('riderImg').src=S.riderImg;$('riderImg').style.display='block'}
+  if(p.boss){let n=p.boss.replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(n[0]==='0')n='2'+n;contact.href='https://wa.me/'+n;contact.hidden=false;$('boss').closest('details').hidden=true}};
+ const push=async()=>{try{const r=await api('sync',{data:{orders:S.orders,done:S.done||[]},full,...pos});full=false;apply(r.profile);c.show(r.messages)}catch{}};
  const c=chat(me.id,push),d=el('details'),main=document.querySelector('main');
  const old=save;window.save=()=>{old();clearTimeout(tick);tick=setTimeout(push,3000)};
  navigator.geolocation.watchPosition(g=>{pos={lat:g.coords.latitude,lng:g.coords.longitude,seen:new Date().toISOString()}},
   ()=>say('شغّل اللوكيشن علشان المدير يشوف مكانك'),{enableHighAccuracy:true});
- d.append(el('summary','رسايل المدير'),c.box);main.prepend(d);main.append(out());push();setInterval(push,30000)}
+ d.append(el('summary','رسايل المدير'),c.box);main.prepend(contact,d);main.append(out());push();setInterval(push,30000)}
 
 if(!me)return login();
 if(me.role==='manager')return manager();
