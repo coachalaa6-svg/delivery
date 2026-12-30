@@ -77,7 +77,7 @@ textarea{border-radius:22px!important}
 <input id="addr" placeholder="العنوان وأقرب علامة (مسجد، صيدلية...)" aria-label="العنوان">
 <input id="mark" placeholder="علامة مميزة من العميل (مسجد، مدرسة، صيدلية...)" aria-label="العلامة المميزة">
 <input id="loc" placeholder="لوكيشن: لينك جوجل ماب أو 31.13,30.12" aria-label="اللوكيشن" dir="auto">
-<input id="support" type="tel" placeholder="رقم الدعم اللي على البوليصة" aria-label="رقم الدعم">
+<input id="support" type="tel" placeholder="رقم خدمة العملاء اللي على البوليصة" aria-label="رقم الدعم">
 <input id="amount" inputmode="decimal" placeholder="المبلغ المطلوب" aria-label="المبلغ">
 <textarea id="info" rows="4" placeholder="باقي بيانات البوليصة: الشركة، رقم الأوردر، المحتوى، تليفون تاني، ملاحظات" aria-label="باقي البيانات" style="width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
 <button class="wide" id="here">أنا عند العميل، خد مكاني</button>
@@ -136,7 +136,7 @@ async function small(f){const im=await createImageBitmap(f),k=Math.min(1,800/Mat
 function wa(o){let n=digits(S.boss||'').replace(/\D/g,'');if(n[0]==='0')n='2'+n;const a=el('a','واتساب المدير','b');a.href='https://wa.me/'+n+'?text='+encodeURIComponent(report(o));a.target='_blank';a.rel='noopener';
  a.onclick=e=>{if(!n){e.preventDefault();say('اكتب رقم صاحب الشغل تحت.')}};return a}
 function help(o){const r=el('div','','row'),boss=digits(S.boss||'').replace(/[^\d+]/g,''),sup=digits(o.support||'').replace(/[^\d+]/g,'');r.style.marginTop='6px';
- r.append(sup?tel('اتصل بالدعم',sup):btn('مفيش رقم دعم',()=>say('دوس عدّل واكتب رقم الدعم.')),boss?tel('اتصل بصاحب الشغل',boss):btn('رقم صاحب الشغل',()=>say('اكتب رقم صاحب الشغل تحت.')));
+ r.append(sup?tel('🎧 خدمة العملاء: '+sup,sup):btn('مفيش رقم خدمة عملاء',()=>say('دوس عدّل واكتب رقم خدمة العملاء.')),boss?tel('اتصل بصاحب الشغل',boss):btn('رقم صاحب الشغل',()=>say('اكتب رقم صاحب الشغل تحت.')));
  let n=boss[0]==='0'?'2'+boss:boss.replace('+','');
  const w=el('a','بلّغ بمشكلة واتساب','b');w.target='_blank';w.rel='noopener';
  w.href='https://wa.me/'+n+'?text='+encodeURIComponent(['عندي مشكلة في الأوردر ده:','العميل: '+o.name,'التليفون: '+o.phone,'العنوان: '+o.area+'، '+o.addr,'المبلغ: '+(o.amount||''),o.info||''].filter(Boolean).join('\n'));
@@ -347,19 +347,19 @@ async function record(key){
 function voices(){$('voices').replaceChildren(...CLIPS.map(c=>{const has=(S.voice||{})[c[0]],r=el('div','','row');r.append(btn((has?'✅ ':'🎙️ ')+c[1],()=>record(c[0])));if(has)r.append(btn('اسمع',()=>new Audio(S.voice[c[0]]).play()));return r}))}
 voices();
 const norm=t=>(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-const MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+const MODELS=['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 if(S.key)$('keyBox').style.display='none';
 $('key').onchange=()=>{const k=$('key').value.trim();if(!k)return;S.key=k;save();$('key').value='';$('keyBox').style.display='none';say('المفتاح اتحفظ واتخفى.')};
-async function shrink(f){const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8).split(',')[1]}
+async function shrink(f){const im=await createImageBitmap(f),k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85).split(',')[1]}
 async function read(img){
- const q='الصورة بوليصة شحن مصرية. رد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","support":"","info":""}. name اسم الشخص المستلم بس من غير رقم أوردر. addr عنوان المكان بس من غير أكواد المنتج. phone رقم المستلم. support رقم خدمة العملاء أو الدعم أو الشركة، مش رقم المستلم. area واحدة من: '+S.areas.join('، ')+' أو فاضية. info باقي الكلام المهم سطر لكل معلومة. اللي مش مقروء سيبه فاضي ومتخمنش.';
+ const q='الصورة بوليصة شحن مصرية. اقرا كل المكتوب فيها بدقة، مطبوع وبخط الإيد، ورد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","support":"","info":""}. name اسم المستلم بس. phone موبايل المستلم، المكتوب جنب بيانات العميل أو المرسل إليه. support رقم خدمة عملاء الشحنة دي: المكتوب جنب كلمة خدمة العملاء أو الدعم أو للشكاوى أو hotline، أو رقم شركة الشحن أو الراسل، وممكن يكون رقم قصير 5 أرقام أو أرضي. ممنوع تحط رقم المستلم في support ولا رقم الأوردر أو الباركود في أي تليفون. addr العنوان كامل بالشارع والعمارة والدور والعلامة المميزة. area واحدة من: '+S.areas.join('، ')+' أو فاضية. amount إجمالي المطلوب تحصيله رقم بس. info كل الباقي، سطر لكل معلومة باسمها: الشركة، الراسل، رقم الشحنة، المحتوى، العدد، تليفون تاني، الشحن، الملاحظات. انقل الأرقام رقم رقم زي ما هي. اللي مش واضح سيبه فاضي ومتخمنش.';
  let status=0;
  for(const m of MODELS){
   const stop=new AbortController(),t=setTimeout(()=>stop.abort(),25000);
   try{const r=await (window.readApi||((u,o)=>fetch(u,o)))('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:q},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json'}})});
    status=r.status;
    if(r.ok){const j=await r.json();return JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join(''))}
-   if(status!==404)break}
+   if(![404,429,503].includes(status))break}
   finally{clearTimeout(t)}
  }
  throw new Error(status)}
@@ -372,6 +372,8 @@ $('snap').onchange=$('gal').onchange=async e=>{
   shot=await small(f);
   const r=await read(await shrink(f));
   for(const k of ['name','phone','addr','amount','support','info'])$(k).value=String(r[k]||'');
+   for(const k of ['phone','support'])$(k).value=digits($(k).value).replace(/[^\d+]/g,'');
+   if($('support').value===$('phone').value)$('support').value='';
    window.onRead&&onRead();
   $('phone').value=digits($('phone').value);$('name').value=$('name').value.split(/\/|ORD-/)[0].trim();$('loc').value=$('mark').value='';
   const a=S.areas.find(x=>norm(x)===norm(String(r.area||'')));if(a)$('area').value=a;
