@@ -17,6 +17,11 @@ addEventListener('appinstalled',()=>tip.textContent='✅ التطبيق اتثب
 document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const pc=b.dataset.k==='pc';
  if(pc&&phone)return tip.textContent='افتح نفس الرابط على الكمبيوتر من Chrome أو Edge ودوس الزرار ده.';
  if(!pc&&!phone)return tip.textContent='صوّر الكود اللي تحت بالموبايل ودوس تحميل على التليفون.';
- if(ask){ask.prompt();ask=null;return}
- tip.textContent=ios?'على الآيفون: من Safari دوس زرار المشاركة، وبعدين "إضافة إلى الشاشة الرئيسية".':'من قايمة المتصفح (⋮) اختار "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية". لو التطبيق متثبت، افتحه من أيقونته.'});
+ if(matchMedia('(display-mode: standalone)').matches)return tip.textContent='✅ التطبيق متثبت عندك بالفعل، وأنت فاتحه دلوقتي.';
+ if(/Android/i.test(navigator.userAgent)&&/FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent))return location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end';
+ if(ios)return tip.textContent='على الآيفون: من Safari دوس زرار المشاركة، وبعدين "إضافة إلى الشاشة الرئيسية".';
+ tip.textContent='ثانية، بنجهز التحميل…';
+ for(let i=0;i<16&&!ask;i++)await new Promise(r=>setTimeout(r,500));
+ if(ask){const p=ask;ask=null;tip.textContent='';try{await p.prompt()}catch{ask=p;tip.textContent='دوس الزرار تاني.'}return}
+ tip.textContent='التطبيق غالباً متثبت قبل كده. لو لأ، افتح الصفحة في Chrome ومن (⋮) اختار "تثبيت التطبيق".'});
 </script></body></html>
