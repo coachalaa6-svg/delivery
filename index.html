@@ -34,7 +34,7 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <body>
 <div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="go wide" id="navStop">وقف التوجيه</button></div>
 <main>
-<h1>خط سير التوصيل</h1>
+<h1>خط سير التوصيل</h1><small>نسخة 8</small>
 <div id="msg" role="status" style="position:sticky;top:0;z-index:1000"></div>
 <div id="map" dir="ltr" style="height:320px;border-radius:10px"></div>
 <p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><button class="go wide" id="start">ابدأ التوصيل من مكاني</button><p></p><button class="wide" id="locate">مكاني على الخريطة ورتّب من عندي</button>
@@ -55,7 +55,7 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 </details>
 <div id="list"></div>
 <div id="done"></div>
-<input id="rider" placeholder="اسمك (الطيار)" aria-label="اسم الطيار"><button class="go wide" id="summary">ابعت تقريري ومكاني لصاحب الشغل</button>
+<details id="me"><summary>بياناتي (الطيار)</summary><img id="riderImg" alt="صورتي" style="display:none;width:96px;height:96px;object-fit:cover;border-radius:50%"><input id="rider" placeholder="اسمك" aria-label="اسم الطيار"><input id="riderPhone" type="tel" placeholder="رقم تليفونك" aria-label="رقم الطيار"><label class="b wide" style="display:block;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center">ضيف صورتك<input id="riderPic" type="file" accept="image/*" hidden></label></details><button class="go wide" id="summary">ابعت تقريري ومكاني لصاحب الشغل</button>
 <details id="keyBox"><summary>مفتاح قراية البوليصة (مرة واحدة)</summary><p><small>اعمله من aistudio.google.com/apikey والزقه هنا. بيتحفظ على موبايلك بس. صورة البوليصة بتتبعت لجوجل علشان تتقري.</small></p><input id="key" type="password" autocomplete="off" placeholder="API key" aria-label="مفتاح القراية" dir="ltr"></details>
 <details><summary>رقم واتساب صاحب الشغل</summary><input id="boss" type="tel" placeholder="01xxxxxxxxx" aria-label="رقم صاحب الشغل"></details>
 <details><summary>رتّب المناطق حسب خط سيرك</summary><div id="areas"></div>
@@ -185,7 +185,7 @@ render();
 $('rider').value=S.rider||'';$('rider').oninput=()=>{S.rider=$('rider').value;save()};
 $('summary').onclick=()=>{let n=digits(S.boss||'').replace(/\D/g,'');if(!n)return say('اكتب رقم صاحب الشغل الأول.');if(n[0]==='0')n='2'+n;
  const send=p=>{const d=S.done||[],ok=d.filter(o=>o.status!=='مرتجع'),sum=d.reduce((t,o)=>t+(parseFloat(digits(String(o.paid||'')))||0),0);
-  location.href='https://wa.me/'+n+'?text='+encodeURIComponent(['تقرير '+(S.rider||'الطيار'),new Date().toLocaleString('ar-EG'),'اتسلم: '+ok.length,'مرتجع: '+(d.length-ok.length),'فاضل: '+S.orders.length,'المبالغ المستلمة: '+sum+' ج',p?'مكاني: https://maps.google.com/?q='+p.coords.latitude+','+p.coords.longitude:'مكاني: مش متاح'].join('\n'))};
+  location.href='https://wa.me/'+n+'?text='+encodeURIComponent(['تقرير '+(S.rider||'الطيار'),S.riderPhone?'تليفون الطيار: '+S.riderPhone:'',new Date().toLocaleString('ar-EG'),'اتسلم: '+ok.length,'مرتجع: '+(d.length-ok.length),'فاضل: '+S.orders.length,'المبالغ المستلمة: '+sum+' ج',p?'مكاني: https://maps.google.com/?q='+p.coords.latitude+','+p.coords.longitude:'مكاني: مش متاح'].filter(Boolean).join('\n'))};
  say('بحدد مكانك...');navigator.geolocation.getCurrentPosition(send,()=>send(),{enableHighAccuracy:true,timeout:10000})};
 let watch=null,dest,line,path=[],steps=[],si=1,warned=-1,lastReq=0,busy=false,wake=null,car;
 function speak(t){$('navText').textContent=t;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';speechSynthesis.speak(u)}catch(e){}}
@@ -260,13 +260,16 @@ function begin(){
  navigator.geolocation.getCurrentPosition(async p=>{me=[p.coords.latitude,p.coords.longitude];await findAreas();render();
   const lost=S.orders.filter(o=>!pt(o)).length;say(lost?lost+' أوردر مكانهم مش معروف ونزلوا في الآخر.':'اترتبوا من الأقرب.');next()},
   ()=>say('شغل الـ GPS واسمح للموقع.'),{enableHighAccuracy:true,timeout:15000})}
+const showMe=()=>{if(S.riderImg){$('riderImg').src=S.riderImg;$('riderImg').style.display='block'}};showMe();
+$('riderPhone').value=S.riderPhone||'';$('riderPhone').oninput=()=>{S.riderPhone=$('riderPhone').value;save()};
+$('riderPic').onchange=async e=>{const f=e.target.files[0];if(!f)return;S.riderImg=await small(f);save();showMe()};
 const norm=t=>(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 const MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 if(S.key)$('keyBox').style.display='none';
 $('key').onchange=()=>{const k=$('key').value.trim();if(!k)return;S.key=k;save();$('key').value='';$('keyBox').style.display='none';say('المفتاح اتحفظ واتخفى.')};
 async function shrink(f){const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8).split(',')[1]}
 async function read(img){
- const q='الصورة بوليصة شحن مصرية. رد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","support":"","info":""}. phone رقم المستلم. support رقم خدمة العملاء أو الدعم أو الشركة، مش رقم المستلم. area واحدة من: '+S.areas.join('، ')+' أو فاضية. info باقي الكلام المهم سطر لكل معلومة. اللي مش مقروء سيبه فاضي ومتخمنش.';
+ const q='الصورة بوليصة شحن مصرية. رد بـ JSON بس: {"name":"","phone":"","addr":"","area":"","amount":"","support":"","info":""}. name اسم الشخص المستلم بس من غير رقم أوردر. addr عنوان المكان بس من غير أكواد المنتج. phone رقم المستلم. support رقم خدمة العملاء أو الدعم أو الشركة، مش رقم المستلم. area واحدة من: '+S.areas.join('، ')+' أو فاضية. info باقي الكلام المهم سطر لكل معلومة. اللي مش مقروء سيبه فاضي ومتخمنش.';
  let status=0;
  for(const m of MODELS){
   const stop=new AbortController(),t=setTimeout(()=>stop.abort(),25000);
@@ -286,7 +289,7 @@ $('snap').onchange=$('gal').onchange=async e=>{
   shot=await small(f);
   const r=await read(await shrink(f));
   for(const k of ['name','phone','addr','amount','support','info'])$(k).value=String(r[k]||'');
-  $('phone').value=digits($('phone').value);$('loc').value=$('mark').value='';
+  $('phone').value=digits($('phone').value);$('name').value=$('name').value.split(/\/|ORD-/)[0].trim();$('loc').value=$('mark').value='';
   const a=S.areas.find(x=>norm(x)===norm(String(r.area||'')));if(a)$('area').value=a;
   const c=S.clients[$('phone').value];if(c){$('loc').value=c.loc||'';$('mark').value=c.mark||'';if(!a)$('area').value=c.area}
   say('راجع الأرقام والمبلغ'+(a||c?'':' واختار المنطقة')+' وبعدين دوس ضيف الأوردر.');
