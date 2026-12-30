@@ -49,11 +49,14 @@ async function notify(body){if(!window.Notification||Notification.permission!=='
  try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.showNotification('خط سير التوصيل',o);else new Notification('خط سير التوصيل',o)}catch{}}
 const bell=()=>btn('🔔 فعّل إشعارات الرسايل',async()=>{if(!window.Notification)return say('الموبايل ده مش بيدعم الإشعارات');say(await Notification.requestPermission()==='granted'?'الإشعارات اتفعلت':'الإشعارات مقفولة من إعدادات المتصفح')},'wide');
 
+const twice=(label,run,cls)=>{let sure=false;const b=btn(label,async()=>{if(!sure){sure=true;b.textContent='دوس تاني للتأكيد';return}sure=false;b.textContent=label;try{await run()}catch(x){say(x.message||'محتاج نت')}},cls||'wide');return b};
+
 function chat(driver,refresh){
  const box=el('div','','o'),log=el('div','','log'),i=field('اكتب رسالة');let n=-1;
  const show=all=>{const data=all.filter(x=>x.driver_id===driver),last=data[data.length-1];
   if(n>=0&&last&&last.id!==n&&last.sender!==me.id){navigator.vibrate&&navigator.vibrate(300);say('رسالة جديدة: '+last.body);notify(last.body);box.onNew&&box.onNew()}
-  n=last?last.id:0;log.replaceChildren(...data.map(x=>el('p',x.body,x.sender===me.id?'mine':'their')))};
+  n=last?last.id:0;log.replaceChildren(...data.map(x=>{const p=el('p',x.body,x.sender===me.id?'mine':'their');if(x.sender===me.id){let sure=false;
+   p.onclick=async()=>{if(!sure){sure=true;p.textContent='دوس تاني للمسح 🗑';return}try{await api('delMsg',{driver,id:x.id});refresh()}catch{say('المسح محتاج نت')}}}return p}))};
  box.append(log,i,btn('ابعت',async()=>{const body=i.value.trim();if(!body)return;
   try{await api('send',{driver,body});i.value='';refresh()}catch{say('الرسالة ماتبعتتش')}},'go wide'));
  return{box,show}}
@@ -94,7 +97,8 @@ function manager(){
    if(!c){const card=el('details','','o'),head=el('summary'),body=el('div'),ch=chat(d.id,load);
     const tp=field('كلمة سر مؤقتة (8 على الأقل)'),rs=el('details');
     rs.append(el('summary','تغيير كلمة السر'),tp,btn('غيّرها',async()=>{try{await api('resetPass',{driver:d.id,pass:tp.value});say('اتغيرت. ابعت الكلمة المؤقتة للطيار.');tp.value='';load()}catch(x){say(x.message)}},'go wide'));
-    card.append(head,body,form(d),rs,ch.box);list.append(card);c=chats[d.id]={head,body,ch}}
+    card.append(head,body,form(d),rs,ch.box,twice('🗑 امسح المحادثة',async()=>{await api('delMsg',{driver:d.id});load()}),
+     twice('♻️ تصفير المحفظة من غير توريد',async()=>{await api('resetWallet',{driver:d.id});load()}));list.append(card);c=chats[d.id]={head,body,ch}}
    const data=JSON.parse(d.data||'{}'),orders=data.orders||[],done=data.done||[],back=done.filter(o=>o.status==='مرتجع');
    c.head.textContent=(d.reset?'🔑 طالب كلمة سر جديدة — ':'')+`${d.name}: معاه ${orders.length}، سلّم ${done.length-back.length}، مرتجع ${back.length}`;
    const mine_=r.wallet.filter(x=>x.driver_id===d.id);c.head.textContent+=`، عليه ${total(mine_)} ج`;
@@ -140,10 +144,20 @@ function driver(){
  const oldNav=nav;window.nav=o=>{oldNav(o);$('tell')&&$('tell').remove();const b=el('div');b.id='tell';b.style.cssText='position:fixed;left:8px;right:8px;bottom:90px;z-index:4000';
   const a=toCustomer(o,onWay(o),'🛵 بلّغ العميل إنك في الطريق');a.addEventListener('click',()=>setTimeout(()=>b.remove(),300));b.append(a,btn('إغلاق',()=>b.remove(),'wide'));document.body.append(b)};
  render();
- const push=async()=>{try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done:(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}))},full,...pos});full=false;setLogo(r.profile.logo);apply(r.profile);inside.replaceChildren(wallet(r.wallet));
-  const w=r.wallet,waiting=w.length&&w.every(x=>x.asked);let sure=false;
-  const give=btn(`أنا وردت ${total(w)} ج`,async()=>{if(!sure){sure=true;give.textContent='دوس تاني للتأكيد';return}try{await api('handover');push()}catch{say('راجع النت')}},'go wide');
-  pay.replaceChildren(...(waiting?[el('p','⏳ مستني المدير يأكد الاستلام')]:w.length?[give]:[]),...(r.last?[el('p',`✅ آخر توريد اتأكد: ${r.last.total} ج — ${new Date(r.last.settled).toLocaleString('ar-EG')}`)]:[]));c.show(r.messages)}catch{}};
+ const KEY_='cache:'+me.id;let cache=JSON.parse(localStorage.getItem(KEY_)||'{"wallet":[],"sent":[],"messages":[]}');
+ const stats=el('div','','o');stats.style.cssText='text-align:center;border-radius:20px;padding:6px';
+ const paint=()=>{const done=S.done||[],sent=new Set(cache.sent),w=[...cache.wallet,...done.filter(o=>!sent.has(o.t)).map(o=>({name:o.name,status:o.status,paid:Number(digits(String(o.paid||'0')))||0,local:1}))];
+  const today=new Date().toDateString();
+  stats.textContent=`${navigator.onLine?'🟢 متصل':'🔴 من غير نت'}  |  📦 متبقي ${S.orders.length}  |  ✅ النهارده ${done.filter(o=>o.status!=='مرتجع'&&new Date(o.t).toDateString()===today).length}  |  💰 ${total(w)} ج`;
+  inside.replaceChildren(wallet(w));
+  const waiting=w.length&&w.every(x=>x.asked);
+  pay.replaceChildren(...(waiting?[el('p','⏳ مستني المدير يأكد الاستلام')]:w.length?[twice(`أنا وردت ${total(w)} ج`,async()=>{if(!await push())throw new Error('محتاج نت');await api('handover');await push()},'go wide')]:[]),
+   ...(cache.last?[el('p',`✅ آخر توريد اتأكد: ${cache.last.total} ج`)]:[]),
+   ...(done.length?[twice('🗑 امسح الأوردرات المتسلمة',async()=>{if(!await push())throw new Error('اتصل بالنت الأول علشان الفلوس تتسجل');S.done=[];save();render();renderDone();paint()})]:[]))};
+ const push=async()=>{const done=(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}));
+  try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done},full,...pos});
+  cache={wallet:r.wallet,last:r.last,messages:r.messages,sent:done.map(o=>o.t)};localStorage.setItem(KEY_,JSON.stringify(cache));full=false;setLogo(r.profile.logo);apply(r.profile);paint();c.show(r.messages);return true}catch{paint();return false}};
+ addEventListener('online',push);addEventListener('offline',paint);
  const c=chat(me.id,push),d=el('details'),main=document.querySelector('main');
  const old=save;window.save=()=>{old();clearTimeout(tick);tick=setTimeout(push,3000)};
  navigator.geolocation.watchPosition(g=>{pos={lat:g.coords.latitude,lng:g.coords.longitude,seen:new Date().toISOString()};setPos([pos.lat,pos.lng])},
@@ -161,7 +175,7 @@ function driver(){
   else if(has('#areas')||has('#rider')||has('#keyBox')||has('#boss'))x.style.display='none';
   panes[k][0].append(x)}
  panes.more[0].prepend(bell());d.open=true;const tb=panes.more[1];c.box.onNew=()=>{if(panes.more[0].hidden)tb.textContent='🔴 رسالة جديدة'};tb.addEventListener('click',()=>tb.textContent='💬 المدير');
- const h=document.querySelector('main h1');if(h)h.after($('msg'));
+ const h=document.querySelector('main h1');h&&h.after(stats);c.show(cache.messages);paint();if(h)h.after($('msg'));
  panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
