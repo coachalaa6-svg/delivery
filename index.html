@@ -32,12 +32,12 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 </style>
 </head>
 <body>
-<div id="navBar"><div id="navText" role="status"></div><button class="go wide" id="navStop">وقف التوجيه</button></div>
+<div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="go wide" id="navStop">وقف التوجيه</button></div>
 <main>
 <h1>خط سير التوصيل</h1>
 <div id="msg" role="status" style="position:sticky;top:0;z-index:1000"></div>
 <div id="map" dir="ltr" style="height:320px;border-radius:10px"></div>
-<p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><button class="wide" id="locate">مكاني على الخريطة ورتّب من عندي</button>
+<p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><button class="go wide" id="start">ابدأ التوصيل من مكاني</button><p></p><button class="wide" id="locate">مكاني على الخريطة ورتّب من عندي</button>
 <details open><summary>أوردر جديد</summary>
 <label class="go wide" id="snapL" style="display:block;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px">افتح الكاميرا وصوّر البوليصة<input id="snap" type="file" accept="image/*" capture="environment" hidden></label>
 <label class="b wide" id="galL" style="display:block;text-align:center;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px">اختار صورة من الاستوديو<input id="gal" type="file" accept="image/*" hidden></label>
@@ -70,7 +70,14 @@ const say=t=>$('msg').textContent=t;
 const digits=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 function coords(s){const m=digits(s||'').match(/(-?\d{1,2}\.\d{3,})[^\d.-]+(-?\d{1,3}\.\d{3,})/);return m?[+m[1],+m[2]]:null}
 const dist=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*.86);
+const BASE={'الكنايس':[31.185899,30.204857],'معمل القزاز':[31.139477,30.091497]};
+function areaPoint(a){const k=Object.values(S.clients).filter(c=>c.area===a).map(c=>coords(c.loc)).filter(Boolean);
+ if(k.length)return[0,1].map(i=>k.reduce((t,p)=>t+p[i],0)/k.length);return(S.centers||{})[a]||BASE[a]||null}
+const pt=o=>coords(o.loc)||areaPoint(o.area);
 function sorted(list){
+ if(me){let left=list.filter(pt),last=me,out=[];
+  while(left.length){left.sort((x,y)=>dist(pt(x),last)-dist(pt(y),last));const o=left.shift();last=pt(o);out.push(o)}
+  return out.concat(list.filter(o=>!pt(o)))}
  let out=[],last=me;
  for(const a of S.areas){
   let g=list.filter(o=>o.area===a),withP=g.filter(o=>coords(o.loc)),rest=g.filter(o=>!coords(o.loc));
@@ -90,7 +97,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textCont
 function btn(text,fn,cls){const b=el('button',text,cls);b.onclick=fn;return b}
 function link(text,href,cls){const a=el('a',text,'b '+(cls||''));a.href=href;a.target='_blank';a.rel='noopener';return a}
 let shot=null;
-function finish(o,status,paid){S.orders=S.orders.filter(x=>x!==o);if(editing===o)editing=null;(S.done=S.done||[]).unshift(Object.assign(o,{status,paid}));save();render();say('ابعت التقرير للمدير من قسم "خلصت" تحت.')}
+function finish(o,status,paid){const going=tour;stopNav();S.orders=S.orders.filter(x=>x!==o);if(editing===o)editing=null;(S.done=S.done||[]).unshift(Object.assign(o,{status,paid}));save();render();say('ابعت التقرير للمدير من قسم "خلصت" تحت.');if(going)next()}
 function report(o){return[o.status==='مرتجع'?'مرتجع (متسلمش)':'اتسلّم',(o.status==='مرتجع'?'المدفوع من الشحن: ':'المبلغ المستلم: ')+(o.paid||'0')+' ج','العميل: '+o.name,'التليفون: '+o.phone,'العنوان: '+o.area+'، '+o.addr,o.info||''].filter(Boolean).join('\n')}
 function toFile(u){const b=atob(u.split(',')[1]);return new File([Uint8Array.from(b,c=>c.charCodeAt(0))],'order.jpg',{type:'image/jpeg'})}
 async function small(f){const im=await createImageBitmap(f),k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
@@ -145,7 +152,7 @@ function render(){
   const d=el('div','','o');
   d.append(el('p',(i+1)+'. '+o.name+' — '+o.addr+(o.mark?' (عند '+o.mark+')':'')),el('small',o.phone+(o.amount?' | المبلغ: '+o.amount:'')+(coords(o.loc)?'':' (من غير إحداثيات)')));
   const r=el('div','','row');
-  r.append(btn('وديني',()=>nav(o),'go'),link('جوجل ماب',mapUrl(o)),call(o.phone),btn('انسخ الرقم',()=>copy(o.phone)),btn('قدّمه',()=>earlier(o)),
+  r.append(btn('وديني',()=>nav(o),'go'),link('جوجل ماب',mapUrl(o)),call(o.phone),btn('انسخ الرقم',()=>copy(o.phone)),
    btn('اتسلّم',()=>finish(o,'اتسلّم',o.amount||'')),btn('مرتجع',()=>finish(o,'مرتجع','')),
    btn('عدّل',()=>{editing=o;for(const k of ['phone','name','area','addr','loc','amount','info','mark','support'])$(k).value=o[k]||'';$('add').textContent='احفظ التعديل';document.querySelector('details').open=true;scrollTo(0,0)}));
   if(o.info)d.append(el('small',o.info));d.append(r,help(o));$('list').append(d)});
@@ -200,11 +207,11 @@ async function route(p){
  catch(e){$('navText').textContent='مش قادر أجيب الطريق. راجع النت، أو استخدم زرار جوجل ماب.'}
  finally{busy=false}}
 function move(g){
- const p=[g.coords.latitude,g.coords.longitude];
+ const p=[g.coords.latitude,g.coords.longitude];me=p;
  if(car)car.setLatLng(p);else car=L.circleMarker(p,{radius:10,fillOpacity:1}).addTo(map);
  map.setView(p,17);
  if(g.coords.accuracy>100){$('navText').textContent='إشارة الـ GPS ضعيفة...';return}
- if(meters(p,dest)<30){speak('وصلت');stopNav(true);return}
+ if(meters(p,dest)<(coords(cur.loc)?40:60)){speak(coords(cur.loc)?'وصلت':'وصلت المنطقة، كلم العميل');showInfo();stopNav(true);return}
  if(!path.length||path.length>1&&Math.min(...path.slice(1).map((b,i)=>segDist(p,path[i],b)))>60)return void route(p);
  const at=i=>[steps[i].maneuver.location[1],steps[i].maneuver.location[0]];
  while(si<steps.length-1&&meters(p,at(si+1))+40<meters(at(si),at(si+1))&&meters(p,at(si))>45)si++;
@@ -214,10 +221,10 @@ function move(g){
  else if(d<200&&warned!==si){warned=si;speak('بعد '+Math.round(d/10)*10+' متر '+t)}
  else $('navText').textContent='بعد '+Math.round(d)+' متر: '+t}
 async function nav(o){
- const c=coords(o.loc)||({'الكنايس':[31.185899,30.204857],'معمل القزاز':[31.139477,30.091497]})[o.area];
+ const c=pt(o);
  if(!map)return say('الخريطة مش محملة. راجع النت وحدّث.');
  if(!c)return say('مكان العميل مش محدد. دوس عدّل، وحدد مكانه على الخريطة.');
- stopNav();dest=c;lastReq=0;
+ stopNav();cur=o;$('navInfo').style.display='none';$('navHere').style.display='';$('navCall').textContent='اتصل';$('navCall').className='b';$('navWho').textContent=o.name+' — '+o.area;$('navCall').href='tel:'+o.phone;dest=c;lastReq=0;
  $('map').classList.add('full');$('navBar').style.display='block';map.invalidateSize();
  speak(coords(o.loc)?'يلا بينا':'هوديك المنطقة بس، كلم العميل لما توصل');
  line=L.layerGroup().addTo(map);
@@ -228,8 +235,31 @@ function stopNav(keep){
  if(line)line.remove();if(car)car.remove();line=car=null;
  if(wake)wake.release();wake=null;
  if(keep!==true){$('navBar').style.display='none';$('map').classList.remove('full');if(map)map.invalidateSize()}}
-$('navStop').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}stopNav()};
+$('navOk').onclick=()=>{if(cur){tour=true;finish(cur,'اتسلّم',cur.amount||'')}};
+$('navBack').onclick=()=>{if(cur){tour=true;finish(cur,'مرتجع','')}};
+$('start').onclick=begin;
+$('navHere').onclick=()=>{showInfo();stopNav(true)};
+$('navStop').onclick=()=>{tour=false;try{speechSynthesis.cancel()}catch(e){}stopNav()};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&watch!==null)try{wake=await navigator.wakeLock.request('screen')}catch(e){}});
+let tour=false,cur=null;
+function showInfo(){if(!cur)return;
+ $('navInfo').textContent=['العميل: '+cur.name,'المبلغ المطلوب: '+(cur.amount?cur.amount+' ج':'مش مكتوب'),'التليفون: '+cur.phone,'العنوان: '+cur.area+'، '+cur.addr+(cur.mark?' ('+cur.mark+')':''),cur.info?'الأوردر:\n'+cur.info:''].filter(Boolean).join('\n');
+ $('navInfo').style.display='block';$('navHere').style.display='none';
+ $('navCall').textContent='اتصل بالعميل';$('navCall').className='b go';}
+function next(){const n=sorted(S.orders)[0];
+ if(!n){tour=false;speak('خلصت كل الأوردرات');return say('خلصت كل الأوردرات.')}
+ if(!pt(n)){tour=false;return say('فاضل أوردرات مكانها مش معروف. دوس عدّل وحدد مكانها على الخريطة.')}
+ tour=true;nav(n)}
+async function findAreas(){S.centers=S.centers||{};
+ for(const a of new Set(S.orders.filter(o=>!pt(o)).map(o=>o.area))){
+  try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&bounded=1&viewbox=29.85,31.35,30.4,30.95&q='+encodeURIComponent(a))).json();if(j[0]){S.centers[a]=[+j[0].lat,+j[0].lon];save()}}catch(e){}
+  await new Promise(r=>setTimeout(r,1100))}}
+function begin(){
+ if(!S.orders.length)return say('ضيف الأوردرات الأول.');
+ say('بحدد مكانك وبرتب...');
+ navigator.geolocation.getCurrentPosition(async p=>{me=[p.coords.latitude,p.coords.longitude];await findAreas();render();
+  const lost=S.orders.filter(o=>!pt(o)).length;say(lost?lost+' أوردر مكانهم مش معروف ونزلوا في الآخر.':'اترتبوا من الأقرب.');next()},
+  ()=>say('شغل الـ GPS واسمح للموقع.'),{enableHighAccuracy:true,timeout:15000})}
 const norm=t=>(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 const MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 if(S.key)$('keyBox').style.display='none';
