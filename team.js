@@ -43,10 +43,16 @@ function newPass(){const p=field('كلمة سر جديدة (8 على الأقل)
  show(el('h2','اختار كلمة سر جديدة'),p,p2,btn('احفظ',async()=>{if(p.value!==p2.value)return e.textContent='كلمتين السر مش زي بعض';
   try{await api('changePass',{pass:p.value});enter({...me,temp:0},!!localStorage.getItem('me'))}catch(x){e.textContent=x.message}},'go wide'),out(),e)}
 
+const waNum=p=>{let n=String(p||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');return n[0]==='0'?'2'+n:n};
+async function notify(body){if(!window.Notification||Notification.permission!=='granted')return;
+ const o={body,icon:localStorage.getItem('logo')||undefined,vibrate:[200,100,200]};
+ try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.showNotification('خط سير التوصيل',o);else new Notification('خط سير التوصيل',o)}catch{}}
+const bell=()=>btn('🔔 فعّل إشعارات الرسايل',async()=>{if(!window.Notification)return say('الموبايل ده مش بيدعم الإشعارات');say(await Notification.requestPermission()==='granted'?'الإشعارات اتفعلت':'الإشعارات مقفولة من إعدادات المتصفح')},'wide');
+
 function chat(driver,refresh){
  const box=el('div','','o'),log=el('div','','log'),i=field('اكتب رسالة');let n=-1;
  const show=all=>{const data=all.filter(x=>x.driver_id===driver),last=data[data.length-1];
-  if(n>=0&&last&&last.id!==n&&last.sender!==me.id){navigator.vibrate&&navigator.vibrate(300);say('رسالة جديدة: '+last.body)}
+  if(n>=0&&last&&last.id!==n&&last.sender!==me.id){navigator.vibrate&&navigator.vibrate(300);say('رسالة جديدة: '+last.body);notify(last.body);box.onNew&&box.onNew()}
   n=last?last.id:0;log.replaceChildren(...data.map(x=>el('p',x.body,x.sender===me.id?'mine':'their')))};
  box.append(log,i,btn('ابعت',async()=>{const body=i.value.trim();if(!body)return;
   try{await api('send',{driver,body});i.value='';refresh()}catch{say('الرسالة ماتبعتتش')}},'go wide'));
@@ -102,7 +108,7 @@ function manager(){
    c.body.replaceChildren(wallet(mine_),...(mine_.length?[got]:[]),img,el('p',[d.phone,d.note].filter(Boolean).join(' | ')),...(d.phone?[link('اتصل بالطيار','tel:'+d.phone,'wide')]:[]),where,el('small',d.seen?'آخر تحديث للمكان: '+new Date(d.seen).toLocaleString('ar-EG'):''),
     ...orders.map(o=>row(o,'معاه')),...done.map(o=>row(o,o.status)));
    c.ch.show(r.messages)}};
- panel.append(el('h1','متابعة الطيارين'),mine,btn('احفظ رقمي',async()=>{try{await api('setPhone',{phone:mine.value});say('اتحفظ، هيظهر عند طياريك')}catch(e){say(e.message)}},'go wide'),form(),logoBox,area,list,out());document.body.append(panel);
+ panel.append(el('h1','متابعة الطيارين'),mine,btn('احفظ رقمي',async()=>{try{await api('setPhone',{phone:mine.value});say('اتحفظ، هيظهر عند طياريك')}catch(e){say(e.message)}},'go wide'),bell(),form(),logoBox,area,list,out());document.body.append(panel);
  if(window.maplibregl)try{live=new maplibregl.Map({container:area,style:'https://tiles.openfreemap.org/styles/liberty',center:[30.12,31.15],zoom:11});live.addControl(new maplibregl.NavigationControl(),'top-left')}catch{area.hidden=true}else area.hidden=true;panel.prepend($('msg'));
  load();setInterval(load,15000)}
 
@@ -122,6 +128,18 @@ function driver(){
  // رقم ثابت لكل أوردر خلص علشان فلوسه تتحسب مرة واحدة
  (S.done||[]).forEach((o,i)=>o.t||(o.t=Date.now()-i));
  const end=finish;window.finish=(o,status,paid)=>{o.t=Date.now();end(o,status,paid)};
+ // رسايل جاهزة للعميل على واتساب (الطيار بيدوس إرسال)
+ const toCustomer=(o,text,label)=>{const a=el('a',label,'b go wide');a.href='https://wa.me/'+waNum(o.phone)+'?text='+encodeURIComponent(text);a.target='_blank';return a};
+ const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+ const onWay=o=>{const here=pos.lat?[pos.lat,pos.lng]:null,to=pt(o);let from='',eta='';
+  if(here){const near=S.areas.map(a=>[a,areaPoint(a)]).filter(x=>x[1]).sort((x,y)=>km(here,x[1])-km(here,y[1]))[0];if(near&&km(here,near[1])<8)from=' من '+near[0];
+   if(to){const m=Math.max(5,Math.round(km(here,to)*1.4/25*60/5)*5);eta=` والوقت التقريبي للوصول حوالي ${m} دقيقة`}}
+  return `أهلاً ${o.name||''}، أنا ${S.rider||''} مندوب الشحن. اتحركت${from} وفي الطريق لتسليم الأوردر${eta}.`};
+ const noAnswer=o=>`أهلاً ${o.name||''}، أنا ${S.rider||''} مندوب الشحن. رنيت عليك علشان أسلمك الأوردر ومعرفتش أوصلك. ياريت تكلمني${S.riderPhone?' على '+S.riderPhone:''} أو ترد هنا.`;
+ const oldHelp=help;window.help=o=>{const w=el('div');w.append(toCustomer(o,noAnswer(o),'📵 مردش؟ ابعتله رسالة'));const h=oldHelp(o);if(h)w.append(h);return w};
+ const oldNav=nav;window.nav=o=>{oldNav(o);$('tell')&&$('tell').remove();const b=el('div');b.id='tell';b.style.cssText='position:fixed;left:8px;right:8px;bottom:90px;z-index:4000';
+  const a=toCustomer(o,onWay(o),'🛵 بلّغ العميل إنك في الطريق');a.addEventListener('click',()=>setTimeout(()=>b.remove(),300));b.append(a,btn('إغلاق',()=>b.remove(),'wide'));document.body.append(b)};
+ render();
  const push=async()=>{try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done:(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}))},full,...pos});full=false;setLogo(r.profile.logo);apply(r.profile);inside.replaceChildren(wallet(r.wallet));
   const w=r.wallet,waiting=w.length&&w.every(x=>x.asked);let sure=false;
   const give=btn(`أنا وردت ${total(w)} ج`,async()=>{if(!sure){sure=true;give.textContent='دوس تاني للتأكيد';return}try{await api('handover');push()}catch{say('راجع النت')}},'go wide');
@@ -142,6 +160,7 @@ function driver(){
   if(x===nd)k='new';else if(x.id==='done')k='money';else if(x===contact||x===d||x.textContent.includes('تسجيل خروج')||x.textContent.startsWith('ابعت تقريري'))k='more';
   else if(has('#areas')||has('#rider')||has('#keyBox')||has('#boss'))x.style.display='none';
   panes[k][0].append(x)}
+ panes.more[0].prepend(bell());d.open=true;const tb=panes.more[1];c.box.onNew=()=>{if(panes.more[0].hidden)tb.textContent='🔴 رسالة جديدة'};tb.addEventListener('click',()=>tb.textContent='💬 المدير');
  const h=document.querySelector('main h1');if(h)h.after($('msg'));
  panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
