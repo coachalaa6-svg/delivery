@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تحميل خط سير التوصيل</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>تحميل خط سير التوصيل</title><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:linear-gradient(165deg,#0754e8,#0a8fe0 35%,#d6eaff 35.2%) fixed;color:#06185c;text-align:center;padding:24px 14px}
 main{max-width:420px;margin:auto;background:#fff;border-radius:26px;padding:22px;box-shadow:0 16px 40px #05489c44}
 button{display:block;width:100%;margin:12px 0;padding:16px;border:0;border-radius:999px;font:700 1.1rem inherit;font-family:inherit;color:#fff;background:linear-gradient(90deg,#00c795,#0754e8)}
@@ -9,8 +9,11 @@ button{display:block;width:100%;margin:12px 0;padding:16px;border:0;border-radiu
 <p>صوّر الكود بكاميرا الموبايل:</p><div id="qr"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+const API='https://delivery-api.alaaaboanas2021.workers.dev',c=Number(new URLSearchParams(location.search).get('c'))||0,ml=document.createElement('link');
+ml.rel='manifest';ml.href=c?API+'/m?c='+c:'manifest.json';document.head.append(ml);
+if(c)fetch(API+'/brand?c='+c).then(r=>r.json()).then(x=>{document.title='تحميل '+x.name;document.querySelector('h1').textContent=x.name;if(x.logo)document.querySelector('img.i').src=API+'/icon?c='+c}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-if(window.QRCode)new QRCode(document.getElementById('qr'),{text:location.href.split(/[?#]/)[0],width:200,height:200});
+if(window.QRCode)new QRCode(document.getElementById('qr'),{text:location.href.split('#')[0],width:200,height:200});
 let ask=null;const tip=document.getElementById('tip'),phone=/Android|iPhone|iPad/i.test(navigator.userAgent),ios=/iPhone|iPad/i.test(navigator.userAgent);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
 addEventListener('appinstalled',()=>tip.textContent='✅ التطبيق اتثبت. افتحه من أيقونته.');
