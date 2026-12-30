@@ -47,13 +47,16 @@ const waNum=p=>{let n=String(p||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'
 async function notify(body){if(!window.Notification||Notification.permission!=='granted')return;
  const o={body,icon:localStorage.getItem('logo')||undefined,vibrate:[200,100,200]};
  try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.showNotification('خط سير التوصيل',o);else new Notification('خط سير التوصيل',o)}catch{}}
-const bell=()=>btn('🔔 فعّل إشعارات الرسايل',async()=>{if(!window.Notification)return say('الموبايل ده مش بيدعم الإشعارات');say(await Notification.requestPermission()==='granted'?'الإشعارات اتفعلت':'الإشعارات مقفولة من إعدادات المتصفح')},'wide');
+const bell=()=>{const b=btn('🔔 فعّل إشعارات الرسايل',async()=>{if(!window.Notification)return say('الموبايل ده مش بيدعم الإشعارات');const ok=await Notification.requestPermission()==='granted';if(ok)b.style.display='none';say(ok?'الإشعارات اتفعلت':'الإشعارات مقفولة من إعدادات المتصفح')},'wide');
+ if(window.Notification&&Notification.permission==='granted')b.style.display='none';return b};
+// الرسالة الصفرا تختفي لوحدها
+{const m=$('msg');let t;new MutationObserver(()=>{m.style.display='';clearTimeout(t);t=setTimeout(()=>m.style.display='none',4000)}).observe(m,{childList:true,characterData:true,subtree:true})}
 
 const twice=(label,run,cls)=>{let sure=false;const b=btn(label,async()=>{if(!sure){sure=true;b.textContent='دوس تاني للتأكيد';return}sure=false;b.textContent=label;try{await run()}catch(x){say(x.message||'محتاج نت')}},cls||'wide');return b};
 
 function chat(driver,refresh){
  const box=el('div','','o'),log=el('div','','log'),i=field('اكتب رسالة');let n=-1;
- const show=all=>{const data=all.filter(x=>x.driver_id===driver),last=data[data.length-1];
+ let shown=[];const hid='cleared:'+driver;const show=all=>{shown=all;const from=me.role==='manager'?0:Number(localStorage.getItem(hid))||0,data=all.filter(x=>x.driver_id===driver&&x.id>from),last=data[data.length-1];
   if(n>=0&&last&&last.id!==n&&last.sender!==me.id){navigator.vibrate&&navigator.vibrate(300);say('رسالة جديدة: '+last.body);notify(last.body);box.onNew&&box.onNew()}
   n=last?last.id:0;log.replaceChildren(...data.map(x=>{const p=el('p',x.body,x.sender===me.id?'mine':'their');if(x.sender===me.id){let sure=false;
    p.onclick=async()=>{if(!sure){sure=true;p.textContent='دوس تاني للمسح 🗑';return}try{await api('delMsg',{driver,id:x.id});refresh()}catch{say('المسح محتاج نت')}}}return p}))};
@@ -149,10 +152,10 @@ function driver(){
  const paint=()=>{const done=S.done||[],sent=new Set(cache.sent),w=[...cache.wallet,...done.filter(o=>!sent.has(o.t)).map(o=>({name:o.name,status:o.status,paid:Number(digits(String(o.paid||'0')))||0,local:1}))];
   const today=new Date().toDateString();
   stats.textContent=`${navigator.onLine?'🟢 متصل':'🔴 من غير نت'}  |  📦 متبقي ${S.orders.length}  |  ✅ النهارده ${done.filter(o=>o.status!=='مرتجع'&&new Date(o.t).toDateString()===today).length}  |  💰 ${total(w)} ج`;
-  inside.replaceChildren(wallet(w));
+  inside.replaceChildren(w.length?wallet(w):el('p','💰 محفظتك فاضية'));
   const waiting=w.length&&w.every(x=>x.asked);
   pay.replaceChildren(...(waiting?[el('p','⏳ مستني المدير يأكد الاستلام')]:w.length?[twice(`أنا وردت ${total(w)} ج`,async()=>{if(!await push())throw new Error('محتاج نت');await api('handover');await push()},'go wide')]:[]),
-   ...(cache.last?[el('p',`✅ آخر توريد اتأكد: ${cache.last.total} ج`)]:[]),
+   ...(cache.last&&localStorage.getItem('seen:'+me.id)!==String(cache.last.settled)?[el('p',`✅ آخر توريد اتأكد: ${cache.last.total} ج`),btn('✖ امسح الإشعار ده',()=>{localStorage.setItem('seen:'+me.id,cache.last.settled);paint()},'wide')]:[]),
    ...(done.length?[twice('🗑 امسح الأوردرات المتسلمة',async()=>{if(!await push())throw new Error('اتصل بالنت الأول علشان الفلوس تتسجل');S.done=[];save();render();renderDone();paint()})]:[]))};
  const push=async()=>{const done=(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}));
   try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done},full,...pos});
@@ -162,6 +165,7 @@ function driver(){
  const old=save;window.save=()=>{old();clearTimeout(tick);tick=setTimeout(push,3000)};
  navigator.geolocation.watchPosition(g=>{pos={lat:g.coords.latitude,lng:g.coords.longitude,seen:new Date().toISOString()};setPos([pos.lat,pos.lng])},
   ()=>say('شغّل اللوكيشن علشان المدير يشوف مكانك'),{enableHighAccuracy:true});
+ c.box.append(twice('🗑 امسح المحادثة',async()=>{const last=Math.max(0,...(cache.messages||[]).map(x=>x.id));localStorage.setItem('cleared:'+me.id,last);c.show(cache.messages||[])}));
  d.append(el('summary','رسايل المدير'),c.box);main.append(contact,d,out());
  const panes={},bar=el('nav');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:#d6eaff';
  const tab=k=>{for(const x in panes){panes[x][0].hidden=x!==k;panes[x][1].className=x===k?'go':''}scrollTo(0,0);dispatchEvent(new Event('resize'))};
