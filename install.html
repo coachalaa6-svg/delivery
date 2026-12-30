@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحميل خط سير التوصيل</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:linear-gradient(165deg,#0754e8,#0a8fe0 35%,#d6eaff 35.2%) fixed;color:#06185c;text-align:center;padding:24px 14px}
+main{max-width:420px;margin:auto;background:#fff;border-radius:26px;padding:22px;box-shadow:0 16px 40px #05489c44}
+button{display:block;width:100%;margin:12px 0;padding:16px;border:0;border-radius:999px;font:700 1.1rem inherit;font-family:inherit;color:#fff;background:linear-gradient(90deg,#00c795,#0754e8)}
+#qr{display:inline-block;padding:12px;background:#fff}img.i{width:96px;border-radius:22px}#tip{font-weight:700;color:#0754e8}</style></head><body><main>
+<img class="i" src="icon-192.png" alt=""><h1>خط سير التوصيل</h1>
+<button data-k="phone">📱 تحميل على التليفون</button><button data-k="pc">💻 تحميل على الكمبيوتر</button><p id="tip"></p>
+<p>صوّر الكود بكاميرا الموبايل:</p><div id="qr"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(window.QRCode)new QRCode(document.getElementById('qr'),{text:location.href.split(/[?#]/)[0],width:200,height:200});
+let ask=null;const tip=document.getElementById('tip'),phone=/Android|iPhone|iPad/i.test(navigator.userAgent),ios=/iPhone|iPad/i.test(navigator.userAgent);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+addEventListener('appinstalled',()=>tip.textContent='✅ التطبيق اتثبت. افتحه من أيقونته.');
+document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const pc=b.dataset.k==='pc';
+ if(pc&&phone)return tip.textContent='افتح نفس الرابط على الكمبيوتر من Chrome أو Edge ودوس الزرار ده.';
+ if(!pc&&!phone)return tip.textContent='صوّر الكود اللي تحت بالموبايل ودوس تحميل على التليفون.';
+ if(ask){ask.prompt();ask=null;return}
+ tip.textContent=ios?'على الآيفون: من Safari دوس زرار المشاركة، وبعدين "إضافة إلى الشاشة الرئيسية".':'من قايمة المتصفح (⋮) اختار "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية". لو التطبيق متثبت، افتحه من أيقونته.'});
+</script></body></html>
