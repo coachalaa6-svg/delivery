@@ -27,14 +27,14 @@ button,a.b{cursor:pointer;text-decoration:none;text-align:center;font-weight:600
 .row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
 #msg{background:var(--warn);border-radius:8px;padding:8px;margin:8px 0}#msg:empty{display:none}
 summary{cursor:pointer;font-weight:600;padding:10px 0}
-#map.full{position:fixed;inset:0;height:100%!important;z-index:2000;border-radius:0}
+#map.full{position:fixed!important;top:0;left:0;right:0;bottom:45vh;height:auto!important;z-index:2000;border-radius:0}
 #navBar{display:none;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:3000;background:var(--card);border:2px solid var(--go);border-radius:10px;padding:8px;text-align:center;font-weight:800}
 </style>
 </head>
 <body>
-<div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="go wide" id="navStop">وقف التوجيه</button></div>
+<div id="navBar"><div id="navWho"></div><div id="navText" role="status"></div><div id="navInfo" style="display:none;white-space:pre-line;text-align:right;max-height:35vh;overflow:auto;margin:6px 0;font-weight:600"></div><button class="wide" id="navHere">أنا وصلت، وريني البيانات</button><div class="row"><button id="navOk">اتسلّم</button><button id="navBack">مرتجع</button><a id="navCall" class="b">اتصل</a></div><button class="wide" id="navFollow">رجّع الخريطة لمكاني</button><button class="go wide" id="navStop">وقف التوجيه</button></div>
 <main>
-<h1>خط سير التوصيل</h1><small>نسخة 8</small>
+<h1>خط سير التوصيل</h1><small>نسخة 9</small>
 <div id="msg" role="status" style="position:sticky;top:0;z-index:1000"></div>
 <div id="map" dir="ltr" style="height:320px;border-radius:10px"></div>
 <p><small>دوس على الخريطة علشان تحدد مكان العميل.</small></p><button class="go wide" id="start">ابدأ التوصيل من مكاني</button><p></p><button class="wide" id="locate">مكاني على الخريطة ورتّب من عندي</button>
@@ -207,12 +207,15 @@ async function route(p){
  catch(e){$('navText').textContent='مش قادر أجيب الطريق. راجع النت، أو استخدم زرار جوجل ماب.'}
  finally{busy=false}}
 function move(g){
- const p=[g.coords.latitude,g.coords.longitude];me=p;
+ const p=[g.coords.latitude,g.coords.longitude];me=p;fit();
  if(car)car.setLatLng(p);else car=L.circleMarker(p,{radius:10,fillOpacity:1}).addTo(map);
- map.setView(p,17);
+ if(follow)map.setView(p,map.getZoom()<15?17:map.getZoom());
  if(g.coords.accuracy>100){$('navText').textContent='إشارة الـ GPS ضعيفة...';return}
  if(meters(p,dest)<(coords(cur.loc)?40:60)){speak(coords(cur.loc)?'وصلت':'وصلت المنطقة، كلم العميل');showInfo();stopNav(true);return}
  if(!path.length||path.length>1&&Math.min(...path.slice(1).map((b,i)=>segDist(p,path[i],b)))>60)return void route(p);
+ if(!prev)prev=p;
+ if(!(g.coords.speed>1.2)&&meters(p,prev)<Math.max(20,g.coords.accuracy)){if(!moving)$('navText').textContent='الطريق جاهز، اتحرك وأنا أوجهك';return}
+ prev=p;moving=true;
  const at=i=>[steps[i].maneuver.location[1],steps[i].maneuver.location[0]];
  while(si<steps.length-1&&meters(p,at(si+1))+40<meters(at(si),at(si+1))&&meters(p,at(si))>45)si++;
  if(si>=steps.length)return;
@@ -224,8 +227,8 @@ async function nav(o){
  const c=pt(o);
  if(!map)return say('الخريطة مش محملة. راجع النت وحدّث.');
  if(!c)return say('مكان العميل مش محدد. دوس عدّل، وحدد مكانه على الخريطة.');
- stopNav();cur=o;$('navInfo').style.display='none';$('navHere').style.display='';$('navCall').textContent='اتصل';$('navCall').className='b';$('navWho').textContent=o.name+' — '+o.area;$('navCall').href='tel:'+o.phone;dest=c;lastReq=0;
- $('map').classList.add('full');$('navBar').style.display='block';map.invalidateSize();
+ stopNav();cur=o;$('navInfo').style.display='none';$('navHere').style.display='';$('navCall').textContent='اتصل';$('navCall').className='b';$('navWho').textContent=o.name.split(/\/|ORD-/)[0].trim()+' — '+o.area;follow=true;prev=null;moving=false;$('navCall').href='tel:'+o.phone;dest=c;lastReq=0;
+ $('map').classList.add('full');$('navBar').style.display='block';fit();map.invalidateSize();map.setView(dest,15);
  speak(coords(o.loc)?'يلا بينا':'هوديك المنطقة بس، كلم العميل لما توصل');
  line=L.layerGroup().addTo(map);
  watch=navigator.geolocation.watchPosition(move,()=>{$('navText').textContent='شغل الـ GPS واسمح للموقع.'},{enableHighAccuracy:true,maximumAge:1000});
@@ -234,14 +237,18 @@ function stopNav(keep){
  if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;path=[];
  if(line)line.remove();if(car)car.remove();line=car=null;
  if(wake)wake.release();wake=null;
- if(keep!==true){$('navBar').style.display='none';$('map').classList.remove('full');if(map)map.invalidateSize()}}
+ if(keep===true)fit();
+ if(keep!==true){$('navBar').style.display='none';$('map').classList.remove('full');$('map').style.bottom='';if(map)map.invalidateSize()}}
 $('navOk').onclick=()=>{if(cur){tour=true;finish(cur,'اتسلّم',cur.amount||'')}};
 $('navBack').onclick=()=>{if(cur){tour=true;finish(cur,'مرتجع','')}};
 $('start').onclick=begin;
 $('navHere').onclick=()=>{showInfo();stopNav(true)};
 $('navStop').onclick=()=>{tour=false;try{speechSynthesis.cancel()}catch(e){}stopNav()};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&watch!==null)try{wake=await navigator.wakeLock.request('screen')}catch(e){}});
-let tour=false,cur=null;
+let tour=false,cur=null,follow=true,prev=null,moving=false;
+function fit(){const h=$('navBar').offsetHeight+16;if($('map').style.bottom!==h+'px'){$('map').style.bottom=h+'px';map.invalidateSize()}}
+if(map)map.on('dragstart',()=>follow=false);
+$('navFollow').onclick=()=>{follow=true;if(me)map.setView(me,17)};
 function showInfo(){if(!cur)return;
  $('navInfo').textContent=['العميل: '+cur.name,'المبلغ المطلوب: '+(cur.amount?cur.amount+' ج':'مش مكتوب'),'التليفون: '+cur.phone,'العنوان: '+cur.area+'، '+cur.addr+(cur.mark?' ('+cur.mark+')':''),cur.info?'الأوردر:\n'+cur.info:''].filter(Boolean).join('\n');
  $('navInfo').style.display='block';$('navHere').style.display='none';
