@@ -111,8 +111,9 @@ function driver(){
  const awake=()=>{if(!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};awake();document.addEventListener('visibilitychange',awake);
  // مفتاح القراية محفوظ في Cloudflare، الطيار مش محتاج يكتب حاجة
  $('keyBox').hidden=true;
+ const failed=()=>{form.hidden=false};
  window.readApi=(u,o)=>fetch(URL_,{method:'POST',signal:o.signal,headers:{'content-type':'application/json'},
-  body:JSON.stringify({action:'read',token:me.token,model:u.split('/models/')[1].split(':')[0],req:o.body})});
+  body:JSON.stringify({action:'read',token:me.token,model:u.split('/models/')[1].split(':')[0],req:o.body})}).then(r=>{if(!r.ok)failed();return r},e=>{failed();throw e});
  let full=true;const contact=el('a','تواصل مع المدير','b go wide');contact.target='_blank';contact.hidden=true;
  const apply=p=>{S.rider=p.name;S.riderPhone=p.phone||'';if(p.photo)S.riderImg=p.photo;if(p.boss)S.boss=p.boss;old();
   $('rider').value=S.rider;$('riderPhone').value=S.riderPhone;if(S.riderImg){$('riderImg').src=S.riderImg;$('riderImg').style.display='block'}
@@ -133,11 +134,16 @@ function driver(){
  const panes={},bar=el('nav');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:#d6eaff';
  const tab=k=>{for(const x in panes){panes[x][0].hidden=x!==k;panes[x][1].className=x===k?'go':''}scrollTo(0,0);dispatchEvent(new Event('resize'))};
  for(const[k,name]of[['new','➕ جديد'],['list','📦 أوردراتي'],['money','💰 محفظتي'],['more','💬 المدير']]){const b=btn(name,()=>tab(k));b.style.flex=1;bar.append(b);panes[k]=[el('div'),b]}
- let zone='list';const form=el('div');form.hidden=true;
+ // كل حاجة تصوير وتسجيل الأوردر في قسم "جديد" بس
+ const form=el('div');form.hidden=true;const nd=$('phone').closest('details');nd.open=true;nd.querySelector('summary').style.display='none';
+ $('phone').before(form);while(form.nextSibling){const n=form.nextSibling;form.append(n);if(n.id==='add'||(n.querySelector&&n.querySelector('#add')))break}
  for(const x of [...main.children]){if(['H1','SMALL'].includes(x.tagName)||x.id==='msg'||x.id==='logo')continue;
-  if(x.id==='snapL')zone='new';if(x.id==='phone')zone='form';if(x.id==='list')zone='list';if(x.id==='done')zone='money';else if(x.tagName==='DETAILS'||x===contact)zone='more';
-  if(zone==='form'){form.append(x);if(x.id==='add')zone='new'}else panes[zone][0].append(x)}
- const manual=btn('اكتب البيانات بإيدك',()=>form.hidden=false,'wide');panes.new[0].append(manual,form);panes.money[0].prepend(purse);
+  const has=q=>x.matches(q)||x.querySelector(q);let k='list';
+  if(x===nd)k='new';else if(x.id==='done')k='money';else if(x===contact||x===d||x.textContent.includes('تسجيل خروج')||x.textContent.startsWith('ابعت تقريري'))k='more';
+  else if(has('#areas')||has('#rider')||has('#keyBox')||has('#boss'))x.style.display='none';
+  panes[k][0].append(x)}
+ const h=document.querySelector('main h1');if(h)h.after($('msg'));
+ panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
  $('add').addEventListener('click',()=>{if(!$('name').value&&!$('phone').value){form.hidden=true;$('add').textContent='تأكيد وحفظ الأوردر';tab('list')}});
