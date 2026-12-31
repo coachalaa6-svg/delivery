@@ -14,6 +14,7 @@ const css=el('style');css.textContent=`#gate{background:linear-gradient(165deg,#
 #gate .brand{color:#fff;-webkit-text-fill-color:#fff;margin-top:20px;font-size:1.9rem}#gate .sub{color:#fff;text-align:center;margin-bottom:36px}
 #gate .card{background:#fff;border-radius:26px;padding:20px;box-shadow:0 16px 40px #05489c44;text-align:center}
 #gate .role{display:block;width:100%;border-radius:20px!important;padding:18px!important;margin:12px 0;font-size:1.15rem;white-space:pre-line}`;document.head.append(css);
+css.textContent+='[hidden]{display:none!important}';
 const show=(...x)=>{const card=el('div','','card');card.append(...x);const l=localStorage.getItem('logo'),pic=el('img');if(l){pic.src=l;pic.style.cssText='display:block;margin:0 auto;width:96px;border-radius:24px'}
  gate.replaceChildren(...(l?[pic]:[]),el('h1',localStorage.getItem('brand')||'خط سير التوصيل','brand'),el('p','إدارة المناديب والأوردرات','sub'),card);document.body.append(gate);
  card.querySelectorAll('input[type=password]').forEach(i=>{const eye=btn('👁 إظهار',()=>{const s=i.type==='password';i.type=s?'text':'password';eye.textContent=s?'🙈 إخفاء':'👁 إظهار'});i.after(eye)})};
@@ -96,7 +97,11 @@ function manager(){
  const logoBox=el('label','🖼 لوجو الشركة (اختار صورة)','b wide'),lf=el('input');lf.type='file';lf.accept='image/*';logoBox.append(lf);
  lf.onchange=async()=>{if(!lf.files[0])return;try{const logo=await square(lf.files[0]);await api('setLogo',{logo});setLogo(logo);say('اللوجو اتحفظ')}catch{say('اللوجو ماتحفظش')}};
  const area=el('div'),marks={};area.dir='ltr';area.style.cssText='height:55vh;border-radius:20px;border:3px solid #fff';let live,fitted=false;
- const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000));return m<2?'دلوقتي':'من '+m+' دقيقة'};
+ const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000));return m<2?'دلوقتي':m<60?'من '+m+' دقيقة':m<1440?'من '+Math.round(m/60)+' ساعة':'من '+Math.round(m/1440)+' يوم'};
+ const info=el('div'),places={};
+ const place=async(d,p)=>{const k=d.lat.toFixed(3)+','+d.lng.toFixed(3);if(!(k in places)){places[k]='';try{const j=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ar&zoom=17&lat=${d.lat}&lon=${d.lng}`)).json();places[k]=String(j.display_name||'').split('،').join(',').split(',').slice(0,4).join('، ')}catch{delete places[k]}}p.textContent='📍 '+(places[k]||'اسم المكان مش متاح')};
+ const details=drivers=>info.replaceChildren(...drivers.filter(d=>d.lat).map(d=>{const c=el('div','','o'),p=el('p','📍 بنجيب اسم المكان…');c.style.cssText='border-radius:20px;padding:10px;margin-top:10px';
+  c.append(el('h2','🛵 '+d.name),p,el('p','آخر تحديث: '+ago(d.seen)+((Date.now()-new Date(d.seen))>6e5?' — ⚠️ المندوب مش فاتح التطبيق':'')),link('افتح في جوجل ماب',`https://maps.google.com/?q=${d.lat},${d.lng}`,'go wide'));place(d,p);return c}));
  const track=drivers=>{if(!live)return;const box=new maplibregl.LngLatBounds();
   for(const d of drivers){if(!d.lat)continue;const at=[d.lng,d.lat];box.extend(at);
    if(!marks[d.id])marks[d.id]=new maplibregl.Marker({element:el('div','','pin'),anchor:'bottom'}).setLngLat(at).addTo(live);
@@ -115,7 +120,7 @@ function manager(){
   if(r.phone&&!mine.value&&document.activeElement!==mine)mine.value=r.phone;
   setLogo(r.logo);setBrand(r.company,me.id);track(r.drivers);
   if(r.company&&!cname.value&&document.activeElement!==cname)cname.value=r.company;
-  last=r.drivers;daily();stopped.replaceChildren(...(r.off||[]).map(x=>btn('▶️ رجّع '+x.name,async()=>{await api('offDriver',{driver:x.id,on:true});load()},'wide')));
+  last=r.drivers;daily();details(r.drivers);stopped.replaceChildren(...(r.off||[]).map(x=>btn('▶️ رجّع '+x.name,async()=>{await api('offDriver',{driver:x.id,on:true});load()},'wide')));
   for(const d of r.drivers){
    if(d.photo)pics[d.id]=d.photo;
    let c=chats[d.id];
@@ -144,11 +149,16 @@ function manager(){
  const tabs=el('div'),panes=[];tabs.style.cssText='display:flex;gap:4px;position:sticky;top:0;z-index:5';
  const open_=i=>{panes.forEach((p,j)=>{p[0].hidden=i!==j;p[1].className=i===j?'go':''});live&&live.resize()};
  const h=panel.querySelector('h1'),rest=[...panel.children].filter(x=>x!==h&&x.id!=='msg');
- const code=btn('🔑 طلّع كود استرجاع جديد',async()=>{try{code.textContent='الكود: '+(await api('newCode')).code+' (احفظه)'}catch{say('محتاج نت')}},'wide');
+ const code=btn('🔑 كود لاسترجاع كلمة السر لو نسيتها',async()=>{try{code.textContent='الكود: '+(await api('newCode')).code+' (احفظه)'}catch{say('محتاج نت')}},'wide');
  for(const name of ['🛵 المناديب','🗺 الخريطة','📊 التقرير','⚙️ الإعدادات']){const i=panes.length,b=btn(name,()=>open_(i));b.style.flex=1;tabs.append(b);panes.push([el('div'),b])}
  for(const x of rest){const i=x===area?1:x===list||x.textContent.startsWith('ضيف مندوب')?0:3;panes[i][0].append(x)}
- panes[0][0].append(stopped);panes[2][0].append(report);panes[3][0].append(code,el('p','🔒 صور البوالص بتتبعت لجوجل علشان تتقرا، وعلى الخطة المجانية ممكن جوجل تستخدمها في تحسين خدماتها.'));
- panel.append(tabs,...panes.map(p=>p[0]));open_(0);showMap=()=>{open_(1);panel.scrollTop=0};
+ panes[1][0].append(info);panes[0][0].append(stopped);panes[2][0].append(report);panes[3][0].append(code);
+ panel.append(tabs,...panes.map(p=>p[0]));
+ // بعد الحفظ الخانة تستخبى ويفضل زرار تعديل
+ var folds=[[mine,'📞 رقمك'],[cname,'🏢 الشركة']].map(([i,label])=>{const save=i.nextElementSibling,edit=btn('',()=>{edit.hidden=true;i.hidden=save.hidden=false},'wide');edit.hidden=true;save.after(edit);
+  const fold=()=>{if(!i.value.trim())return;edit.textContent=`${label}: ${i.value} ✏️ تعديل`;edit.hidden=false;i.hidden=save.hidden=true};
+  save.addEventListener('click',()=>setTimeout(fold,1500));return fold});let folded=false;
+ const first=new MutationObserver(()=>{if(!folded&&(mine.value||cname.value)){folded=true;folds.forEach(f=>f());first.disconnect()}});first.observe(list,{childList:true,subtree:true});setTimeout(()=>folds.forEach(f=>f()),4000);open_(0);showMap=()=>{open_(1);panel.scrollTop=0};
  load();setInterval(load,15000)}
 
 // لو الصوت راجع خام من غير رأس WAV نضيفه
@@ -226,6 +236,7 @@ function driver(){
  const tab=k=>{for(const x in panes){panes[x][0].hidden=x!==k;panes[x][1].className=x===k?'go':''}scrollTo(0,0);dispatchEvent(new Event('resize'))};
  for(const[k,name]of[['new','➕ جديد'],['list','📦 أوردراتي'],['money','💰 محفظتي'],['more','💬 المدير']]){const b=btn(name,()=>tab(k));b.style.flex=1;bar.append(b);panes[k]=[el('div'),b]}
  // كل حاجة تصوير وتسجيل الأوردر في قسم "جديد" بس
+ const startBtn=$('start');
  const form=el('div');form.hidden=true;const nd=$('phone').closest('details');nd.open=true;nd.querySelector('summary').style.display='none';
  $('phone').before(form);while(form.nextSibling){const n=form.nextSibling;form.append(n);if(n.id==='add'||(n.querySelector&&n.querySelector('#add')))break}
  for(const x of [...main.children]){if(['H1','SMALL'].includes(x.tagName)||x.id==='msg'||x.id==='logo')continue;
@@ -236,7 +247,7 @@ function driver(){
  panes.more[0].prepend(bell());d.open=true;const tb=panes.more[1];c.box.onNew=()=>{if(panes.more[0].hidden)tb.textContent='🔴 رسالة جديدة'};tb.addEventListener('click',()=>tb.textContent='💬 المدير');
  const h=document.querySelector('main h1');h&&h.after(stats);c.show(cache.messages);paint();if(h)h.after($('msg'));
  panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
- $('start').textContent='🚀 ابدأ الرحلة';panes.list[0].prepend($('start'));
+ startBtn.textContent='🚀 ابدأ الرحلة';panes.list[0].prepend(startBtn);
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
  $('add').addEventListener('click',()=>{if(!$('name').value&&!$('phone').value){form.hidden=true;$('add').textContent='تأكيد وحفظ الأوردر';tab('list')}});
