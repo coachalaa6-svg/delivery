@@ -220,7 +220,9 @@ function driver(){
    if(to)try{const j=await get(`https://router.project-osrm.org/route/v1/driving/${here[1]},${here[0]};${to[1]},${to[0]}?overview=false`);eta=`\n⏱️ الوصول خلال حوالي ${Math.max(5,Math.round(j.routes[0].duration*1.2/300)*5)} دقيقة`}catch{}}
   return `أهلاً ${o.name||'بحضرتك'} 👋\nمعاك مندوب الشحن من ${company()}، أنا في الطريق لتسليم طلبك.${from}${eta}${o.amount?'\n💰 المطلوب عند الاستلام: '+o.amount+' ج':''}\nياريت تليفونك يبقى متاح.`+sign()};
  const noAnswer=o=>`أهلاً ${o.name||'بحضرتك'} 👋\nمعاك مندوب الشحن من ${company()}.\nحاولت أتصل بحضرتك علشان أسلمك طلبك ومقدرتش أوصلك.${o.addr?'\n🏠 العنوان المسجل: '+o.addr:''}${o.amount?'\n💰 المطلوب عند الاستلام: '+o.amount+' ج':''}\n\nمن فضلك كلمني أو رد على الرسالة دي، وحدد الميعاد المناسب، وابعت لوكيشنك علشان أوصلك بسهولة.\nشكراً لحضرتك 🙏`+sign();
- const oldHelp=help;window.help=o=>{const w=el('div');w.append(btn('⏰ أجّل الأوردر',()=>{S.later=[...(S.later||[]),o];S.orders=S.orders.filter(x=>x!==o);save();render();drawLater()},'wide'));const n=sorted(S.orders).indexOf(o)+1;if(n)w.append(el('p',`🔢 ترتيبه في الرحلة: ${n}`+(coords(o.loc)?'':' — ⚠️ مكانه تقريبي، هات لوكيشن من العميل')));w.append(toCustomer(o,noAnswer(o),'📵 مردش؟ ابعتله رسالة'));const h=oldHelp(o);if(h)w.append(h);return w};
+ const oldHelp=help;window.help=o=>{const w=el('div');const c=coords(o.loc),dest=encodeURIComponent(c?c.join():[o.addr,o.area,'مصر'].filter(Boolean).join('، ')),go=el('a','🧭 وجّهني بجوجل مابس','b wide');
+  go.href=/Android/i.test(navigator.userAgent)?`google.navigation:q=${dest}&mode=l`:`https://www.google.com/maps/dir/?api=1&destination=${dest}`;if(go.href.startsWith('http'))go.target='_blank';
+  w.append(btn('🔍 دوّر على العنوان في جوجل',()=>showMapInside(`https://maps.google.com/maps?output=embed&hl=ar&z=16&q=${dest}`),'go wide'),go);w.append(btn('⏰ أجّل الأوردر',()=>{S.later=[...(S.later||[]),o];S.orders=S.orders.filter(x=>x!==o);save();render();drawLater()},'wide'));const n=sorted(S.orders).indexOf(o)+1;if(n)w.append(el('p',`🔢 ترتيبه في الرحلة: ${n}`+(coords(o.loc)&&!o.approx?' — ✅ مكان محدد':' — ⚠️ مكانه تقريبي، هات لوكيشن من العميل')));w.append(toCustomer(o,noAnswer(o),'📵 مردش؟ ابعتله رسالة'));const h=oldHelp(o);if(h)w.append(h);return w};
  const oldNav=nav;window.nav=o=>{oldNav(o);$('tell')&&$('tell').remove();const b=el('div');b.id='tell';b.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:4000';
   const a=toCustomer(o,'','⏳ بنحدد مكانك…');a.style.pointerEvents='none';
   onWay(o).then(t=>{a.href='https://wa.me/'+waNum(o.phone)+'?text='+encodeURIComponent(t);a.textContent='🛵 بلّغ العميل إنك في الطريق';a.style.pointerEvents=''});a.addEventListener('click',()=>setTimeout(()=>b.remove(),300));b.append(a,btn('إغلاق',()=>b.remove(),'wide'));document.body.append(b)};
@@ -299,6 +301,19 @@ function driver(){
    btn('احفظ',()=>{l.goal=+goal.value||0;l.saved=Math.max(0,l.saved+(+add.value||0));l.me=a.value;l.bike=b.value;save();box.remove();say('اتحفظ')},'go wide'))};
  panes.money[0].append(btn('📚 سجل أيامي وتوريداتي',()=>showHistory({}),'wide'),btn('🪪 حصالة الرخصة ومواعيدها',jar,'wide'));panes.more[0].prepend(sos);
  licText(S.lic).forEach(x=>panes.list[0].prepend(el('p',x)));
+ // اللوكيشن أوتوماتيك: من تسليمات الشركة السابقة، ولو مفيش نبحث بالعنوان (تقريبي)
+ const norm=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+ const keysOf=o=>[digits(o.phone||'').replace(/\D/g,''),norm(o.addr).length>8?'a:'+norm(o.area)+'|'+norm(o.addr):''];
+ let finding=false;const locate=async()=>{if(finding||!navigator.onLine)return;finding=true;
+  for(const o of S.orders.filter(o=>!o.loc&&!o.tried)){try{let p=await api('where',{keys:keysOf(o)});
+     if(p.lat){o.loc=p.lat+','+p.lng;o.approx=false;say('📍 مكان '+(o.name||'العميل')+' معروف من تسليم قبل كده')}
+     else{const c=areaPoint(o.area),j=await(await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=eg&q='+encodeURIComponent(o.addr+', '+o.area))).json(),x=j[0];
+      if(x&&c&&Math.hypot(x.lat-c[0],x.lon-c[1])<.12&&!['boundary','place'].includes(x.category)){o.loc=(+x.lat).toFixed(6)+','+(+x.lon).toFixed(6);o.approx=true}
+      await new Promise(r=>setTimeout(r,1100))}
+     o.tried=true}catch{break}}
+  finding=false;save();render()};
+ $('add').addEventListener('click',()=>setTimeout(locate,300));addEventListener('online',locate);setTimeout(locate,4000);
+ const learn=window.finish;window.finish=(o,status,paid)=>{learn(o,status,paid);if(status!=='مرتجع'&&pos.lat&&Date.now()-new Date(pos.seen)<60000)api('place',{keys:keysOf(o),lat:pos.lat,lng:pos.lng}).catch(()=>{})};
  window.onEdit=()=>{form.hidden=false;tab('new')};tab('list');push();setInterval(push,30000)}
 
 if(!me)return login();
