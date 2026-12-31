@@ -272,5 +272,7 @@ const owner=localStorage.getItem('owner'),id=String(me.id);
   localStorage.setItem('route:'+owner,localStorage.getItem('route')||'{}');
   localStorage.setItem('route',localStorage.getItem('route:'+id)||'{}');
   localStorage.setItem('owner',id);return location.reload()}
- localStorage.setItem('owner',id);driver();
+ localStorage.setItem('owner',id);
+ try{driver();$('start').closest('main').querySelector('small')&&($('start').closest('main').querySelector('small').textContent='إصدار 15')}
+ catch(x){console.error(x);const m=document.querySelector('main');m.prepend(el('p','⚠️ حصل خطأ، ابعت صورة للشاشة دي: '+x.message),out());say('حصل خطأ في فتح الشاشة')}
 })();
