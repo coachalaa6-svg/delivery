@@ -244,17 +244,19 @@ function phrase(st){const m=st.maneuver,d=m.modifier||'';
  return side?(d.startsWith('slight')?'خليك على ال':'حوّد ')+side:'خليك ماشي على طول'}
 async function route(p){
  if(busy||Date.now()-lastReq<15000)return;busy=true;lastReq=Date.now();
- try{const r=await fetch('https://routing.openstreetmap.de/routed-'+(S.mode==='foot'?'foot':'car')+'/route/v1/driving/'+p[1]+','+p[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson&steps=true'),j=await r.json(),rt=j.routes[0];
+ try{const fresh=!path.length;const r=await fetch('https://routing.openstreetmap.de/routed-'+(S.mode==='foot'?'foot':'car')+'/route/v1/driving/'+p[1]+','+p[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson&steps=true'),j=await r.json(),rt=j.routes[0];
   if(watch===null)return;
   S.route={to:dest.join(),path:rt.geometry.coordinates.map(c=>[c[1],c[0]]),steps:rt.legs[0].steps.map(x=>({maneuver:x.maneuver}))};save();
   path=rt.geometry.coordinates.map(c=>[c[1],c[0]]);steps=rt.legs[0].steps;si=1;warned=-1;
   drawRoute(path);
-  speak('الطريق '+(rt.distance/1000).toFixed(1)+' كيلو')}
+  if(fresh)speak('الطريق '+(rt.distance/1000).toFixed(1)+' كيلو')}
  catch(e){if(path.length)$('navText').textContent='النت فاصل، ماشيين على الطريق المحفوظ';
   else if(S.route&&S.route.to===dest.join()&&watch!==null){path=S.route.path;steps=S.route.steps;si=1;warned=-1;drawRoute(path);$('navText').textContent='النت فاصل، ده الطريق المحفوظ'}
   else $('navText').textContent='أول مرة محتاجة نت علشان أجيب الطريق.'}
  finally{busy=false}}
 const ICON={moto:'🏍️',car:'🚗',foot:'🚶'};
+// مفيش تعليمات صوتية غير لما المندوب يتحرك فعلاً
+let lastSpot=null,lastTalk=0;
 function move(g){
  if(paused)return;
  const p=[g.coords.latitude,g.coords.longitude],acc=g.coords.accuracy,speed=g.coords.speed||0;fit();
@@ -263,20 +265,25 @@ function move(g){
   me=prev=p;car=new maplibregl.Marker({element:d}).setLngLat(ll(p)).addTo(map);
   map.fitBounds(new maplibregl.LngLatBounds(ll(p),ll(p)).extend(ll(dest)),{padding:60,maxZoom:17,duration:0})}
  else{
-  const step=meters(p,prev),need=speed>1?4:started?Math.max(10,Math.min(acc*.6,25)):Math.max(30,acc);
+  const step=meters(p,prev),need=speed>1.5?4:Math.max(30,acc);
   if(acc<=80&&step>need){head=g.coords.heading!=null&&speed>1.5?g.coords.heading:(Math.atan2((p[1]-prev[1])*.86,p[0]-prev[0])*180/Math.PI+360)%360;
    me=prev=p;moving=true;car.setLngLat(ll(p));
    if(follow&&started)map.easeTo({center:ll(p),bearing:head,pitch:55,zoom:Math.max(map.getZoom(),17),offset:[0,map.getContainer().clientHeight*.2],duration:900})}
   else if(path.length){if(!started)$('navText').textContent='دوس ابدأ';return}}
  if(meters(me,dest)<(coords(cur.loc)?40:60)){speak(coords(cur.loc)?'وصلت':'وصلت المنطقة، كلم العميل');showInfo();stopNav(true);return}
+ if(!lastSpot)lastSpot=me;
+ const going=acc<=40&&(speed>1.5||meters(me,lastSpot)>Math.max(40,acc*1.5));
+ if(path.length&&started&&!going){$('navText').textContent='مستني تتحرك…';return}
  if(!path.length||path.length>1&&Math.min(...path.slice(1).map((b,i)=>segDist(me,path[i],b)))>60)route(me);
  if(!started){if(path.length)$('navText').textContent='دوس ابدأ';return}
  if(!path.length||si>=steps.length)return;
  const at=i=>[steps[i].maneuver.location[1],steps[i].maneuver.location[0]];
  while(si<steps.length-1&&meters(me,at(si+1))+40<meters(at(si),at(si+1))&&meters(me,at(si))>45)si++;
  const d=meters(me,at(si)),t=phrase(steps[si]);
- if(d<40){speak(t);si++}
- else if(d<200&&warned!==si){warned=si;speak('كمان '+Math.round(d/10)*10+' متر '+t)}
+ if(Date.now()-lastTalk<7000){$('navText').textContent='بعد '+Math.round(d)+' متر: '+t;return}
+ lastSpot=me;
+ if(d<40){lastTalk=Date.now();speak(t);si++}
+ else if(d<200&&warned!==si){warned=si;lastTalk=Date.now();speak('كمان '+Math.round(d/10)*10+' متر '+t)}
  else $('navText').textContent='بعد '+Math.round(d)+' متر: '+t}
 async function nav(o){
  const c=pt(o);
