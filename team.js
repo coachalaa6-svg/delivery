@@ -80,7 +80,7 @@ function wallet(w){const ret=w.filter(x=>x.status==='مرتجع'),ok=w.filter(x=
   ...w.map(x=>el('p',`${x.status==='مرتجع'?'مرتجع':'اتسلم'} | ${x.name||''} | ${x.paid||0} ج`)));return box}
 
 function manager(){
- const report=el('div'),stopped=el('div');let last=[];
+ const report=el('div'),stopped=el('div');let last=[],showMap=()=>{};
  function assign(d){const x=el('details'),f=[['name','اسم العميل'],['phone','موبايله'],['addr','العنوان'],['amount','المبلغ']].map(([k,p])=>[k,field(p)]),sel=el('select');
   sel.append(...S.areas.map(a=>el('option',a)));x.append(el('summary','📤 ابعتله أوردر'),...f.map(y=>y[1]),sel,btn('ابعت',async()=>{const o={area:sel.value,mark:'',loc:'',support:'',info:'من المدير'};for(const[k,i]of f)o[k]=i.value.trim();
    if(!o.phone||!o.addr)return say('اكتب الموبايل والعنوان');try{await api('assign',{driver:d.id,order:o});f.forEach(y=>y[1].value='');say('الأوردر اتبعت')}catch(e){say(e.message)}},'go wide'));return x}
@@ -122,7 +122,9 @@ function manager(){
    if(!c){const card=el('details','','o'),head=el('summary'),body=el('div'),ch=chat(d.id,load);
     const tp=field('كلمة سر مؤقتة (8 على الأقل)'),rs=el('details');
     rs.append(el('summary','تغيير كلمة السر'),tp,btn('غيّرها',async()=>{try{await api('resetPass',{driver:d.id,pass:tp.value});say('اتغيرت. ابعت الكلمة المؤقتة لمندوب الشحن.');tp.value='';load()}catch(x){say(x.message)}},'go wide'));
-    card.append(head,body,assign(d),form(d),rs,twice('⛔ إيقاف المندوب',async()=>{await api('offDriver',{driver:d.id});card.remove();delete chats[d.id];load()}),ch.box,twice('🗑 امسح المحادثة',async()=>{await api('delMsg',{driver:d.id});load()}),
+    const pf=el('details'),pl=el('div');pf.append(el('summary','📷 صور إثبات التسليم'),pl);
+    pf.addEventListener('toggle',async()=>{if(!pf.open)return;try{const r=await api('proofs',{driver:d.id});pl.replaceChildren(...(r.proofs.length?r.proofs.flatMap(x=>{const i=el('img');i.src=x.img;i.style.cssText='width:100%;border-radius:14px';return[el('p',(x.name||'')+' — '+new Date(x.at).toLocaleString('ar-EG')),i]}):[el('p','مفيش صور لسه')]))}catch{say('محتاج نت')}});
+    card.append(head,body,pf,assign(d),form(d),rs,twice('⛔ إيقاف المندوب',async()=>{await api('offDriver',{driver:d.id});card.remove();delete chats[d.id];load()}),ch.box,twice('🗑 امسح المحادثة',async()=>{await api('delMsg',{driver:d.id});load()}),
      twice('♻️ تصفير المحفظة من غير توريد',async()=>{await api('resetWallet',{driver:d.id});load()}));list.append(card);c=chats[d.id]={head,body,ch}}
    const data=JSON.parse(d.data||'{}'),orders=data.orders||[],done=data.done||[],back=done.filter(o=>o.status==='مرتجع');
    c.head.textContent=(d.reset?'🔑 طالب كلمة سر جديدة — ':'')+`${d.name}: معاه ${orders.length}، سلّم ${done.length-back.length}، مرتجع ${back.length}`;
@@ -131,7 +133,7 @@ function manager(){
    let sure=false;const got=btn(`${sent.length?'تأكيد استلام':'استلمت'} ${total(due)} ج`,async()=>{if(!sure){sure=true;got.textContent='دوس تاني للتأكيد';return}
     try{await api('settle',{driver:d.id,upto:due[due.length-1].id});say('اتسجل التوريد');load()}catch(x){say(x.message)}},'go wide');
    const where=el('div');
-   if(d.lat)where.append(btn('اعرض مكانه على الخريطة',()=>{if(!live)return;live.flyTo({center:[d.lng,d.lat],zoom:16});area.scrollIntoView({behavior:'smooth'})},'go wide'),
+   if(d.lat)where.append(btn('اعرض مكانه على الخريطة',()=>{if(!live)return location.href=`https://maps.google.com/?q=${d.lat},${d.lng}`;showMap();live.resize();live.jumpTo({center:[d.lng,d.lat],zoom:16})},'go wide'),
     link('افتح في جوجل ماب',`https://maps.google.com/?q=${d.lat},${d.lng}`,'wide'));else where.append(el('p','لسه مابعتش مكانه'));
    const img=el('img');img.src=pics[d.id]||'';img.hidden=!pics[d.id];img.style.cssText='width:96px;height:96px;object-fit:cover;border-radius:50%';
    c.body.replaceChildren(wallet(mine_),...(mine_.length?[got]:[]),img,el('p',[d.phone,d.note].filter(Boolean).join(' | ')),...(d.phone?[link('اتصل بمندوب الشحن','tel:'+d.phone,'wide')]:[]),where,el('small',d.seen?'آخر تحديث للمكان: '+new Date(d.seen).toLocaleString('ar-EG'):''),
@@ -146,7 +148,7 @@ function manager(){
  for(const name of ['🛵 المناديب','🗺 الخريطة','📊 التقرير','⚙️ الإعدادات']){const i=panes.length,b=btn(name,()=>open_(i));b.style.flex=1;tabs.append(b);panes.push([el('div'),b])}
  for(const x of rest){const i=x===area?1:x===list||x.textContent.startsWith('ضيف مندوب')?0:3;panes[i][0].append(x)}
  panes[0][0].append(stopped);panes[2][0].append(report);panes[3][0].append(code,el('p','🔒 صور البوالص بتتبعت لجوجل علشان تتقرا، وعلى الخطة المجانية ممكن جوجل تستخدمها في تحسين خدماتها.'));
- panel.append(tabs,...panes.map(p=>p[0]));open_(0);
+ panel.append(tabs,...panes.map(p=>p[0]));open_(0);showMap=()=>{open_(1);panel.scrollTop=0};
  load();setInterval(load,15000)}
 
 // لو الصوت راجع خام من غير رأس WAV نضيفه
@@ -205,6 +207,15 @@ function driver(){
  addEventListener('online',push);addEventListener('offline',paint);
  const fin=window.finish;window.finish=(o,status,paid)=>{if(status!=='مرتجع')return fin(o,status,paid);const box=el('div','','o');box.style.cssText='position:fixed;left:12px;right:12px;top:20%;z-index:6000;border-radius:24px;padding:14px;box-shadow:0 10px 40px #0008';
   box.append(el('h2','سبب المرتجع'),...['العميل رفض','مش بيرد','العنوان غلط','أجّل الاستلام','المنتج مش مطابق'].map(x=>btn(x,()=>{box.remove();o.reason=x;fin(o,status,paid);paint()},'wide')),btn('إلغاء',()=>box.remove()));document.body.append(box)};
+ const PQ='proofs:'+me.id,queue=()=>JSON.parse(localStorage.getItem(PQ)||'[]');
+ let sending=false;const flush=async()=>{if(sending)return;sending=true;try{let x;while((x=queue()[0])){await api('proof',x);localStorage.setItem(PQ,JSON.stringify(queue().filter(y=>y.t!==x.t)))}}catch{}sending=false};
+ addEventListener('online',flush);setInterval(flush,60000);flush();
+ const shrink=async f=>{const im=await createImageBitmap(f),k=Math.min(1,640/Math.max(im.width,im.height)),cv=el('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.6)};
+ const done_=window.finish;window.finish=(o,status,paid)=>{done_(o,status,paid);if(status==='مرتجع')return;
+  const box=el('div','','o');box.style.cssText='position:fixed;left:12px;right:12px;top:25%;z-index:6000;border-radius:24px;padding:14px;box-shadow:0 10px 40px #0008';
+  const f=el('input');f.type='file';f.accept='image/*';f.capture='environment';const l=el('label','📷 صوّر إثبات التسليم','b go wide');f.hidden=true;l.append(f);
+  f.onchange=async()=>{if(!f.files[0])return;try{localStorage.setItem(PQ,JSON.stringify([...queue(),{t:o.t,name:o.name,img:await shrink(f.files[0])}].slice(-15)));box.remove();say('الصورة اتحفظت');flush()}catch{say('الصورة ماتحفظتش، جرّب تاني')}};
+  box.append(el('p','تم التسليم ✅'),l,btn('تخطي',()=>box.remove(),'wide'));document.body.append(box)};
  const c=chat(me.id,push),d=el('details'),main=document.querySelector('main');
  const old=save;window.save=()=>{old();clearTimeout(tick);tick=setTimeout(push,3000)};
  navigator.geolocation.watchPosition(g=>{pos={lat:g.coords.latitude,lng:g.coords.longitude,seen:new Date().toISOString()};setPos([pos.lat,pos.lng])},
