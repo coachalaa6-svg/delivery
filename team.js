@@ -183,8 +183,8 @@ function driver(){
    if(to){const m=Math.max(5,Math.round(km(here,to)*1.4/25*60/5)*5);eta=` والوقت التقريبي للوصول حوالي ${m} دقيقة`}}
   return `أهلاً ${o.name||''}، أنا ${S.rider||''} مندوب الشحن. اتحركت${from} وفي الطريق لتسليم الأوردر${eta}.`};
  const noAnswer=o=>`أهلاً ${o.name||''}، أنا ${S.rider||''} مندوب الشحن. رنيت عليك علشان أسلمك الأوردر ومعرفتش أوصلك. ياريت تكلمني${S.riderPhone?' على '+S.riderPhone:''} أو ترد هنا.`;
- const oldHelp=help;window.help=o=>{const w=el('div');w.append(toCustomer(o,noAnswer(o),'📵 مردش؟ ابعتله رسالة'));const h=oldHelp(o);if(h)w.append(h);return w};
- const oldNav=nav;window.nav=o=>{oldNav(o);$('tell')&&$('tell').remove();const b=el('div');b.id='tell';b.style.cssText='position:fixed;left:8px;right:8px;bottom:90px;z-index:4000';
+ const oldHelp=help;window.help=o=>{const w=el('div');const n=sorted(S.orders).indexOf(o)+1;if(n)w.append(el('p',`🔢 ترتيبه في الرحلة: ${n}`+(coords(o.loc)?'':' — ⚠️ مكانه تقريبي، هات لوكيشن من العميل')));w.append(toCustomer(o,noAnswer(o),'📵 مردش؟ ابعتله رسالة'));const h=oldHelp(o);if(h)w.append(h);return w};
+ const oldNav=nav;window.nav=o=>{oldNav(o);$('tell')&&$('tell').remove();const b=el('div');b.id='tell';b.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:4000';
   const a=toCustomer(o,onWay(o),'🛵 بلّغ العميل إنك في الطريق');a.addEventListener('click',()=>setTimeout(()=>b.remove(),300));b.append(a,btn('إغلاق',()=>b.remove(),'wide'));document.body.append(b)};
  render();
  const KEY_='cache:'+me.id;let cache=JSON.parse(localStorage.getItem(KEY_)||'{"wallet":[],"sent":[],"messages":[]}');
@@ -236,6 +236,7 @@ function driver(){
  panes.more[0].prepend(bell());d.open=true;const tb=panes.more[1];c.box.onNew=()=>{if(panes.more[0].hidden)tb.textContent='🔴 رسالة جديدة'};tb.addEventListener('click',()=>tb.textContent='💬 المدير');
  const h=document.querySelector('main h1');h&&h.after(stats);c.show(cache.messages);paint();if(h)h.after($('msg'));
  panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
+ $('start').textContent='🚀 ابدأ الرحلة';panes.list[0].prepend($('start'));
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
  $('add').addEventListener('click',()=>{if(!$('name').value&&!$('phone').value){form.hidden=true;$('add').textContent='تأكيد وحفظ الأوردر';tab('list')}});

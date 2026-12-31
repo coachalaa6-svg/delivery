@@ -109,6 +109,9 @@ window.setPos=p=>{const first=!me;me=p;if(first)render()};
 function sorted(list){
  if(me){let left=list.filter(pt),last=me,out=[];
   while(left.length){left.sort((x,y)=>dist(pt(x),last)-dist(pt(y),last));const o=left.shift();last=pt(o);out.push(o)}
+  const D=(a,b)=>b?dist(pt(a),pt(b)):0;
+  for(let pass=0,better=true;better&&pass<20;pass++){better=false;for(let i=1;i<out.length-1;i++)for(let j=i+1;j<out.length;j++){
+    if(D(out[i-1],out[j])+(out[j+1]?D(out[i],out[j+1]):0)<D(out[i-1],out[i])+(out[j+1]?D(out[j],out[j+1]):0)-1e-9){out.splice(i,j-i+1,...out.slice(i,j+1).reverse());better=true}}}
   return out.concat(list.filter(o=>!pt(o)))}
  let out=[],last=me;
  for(const a of S.areas){
