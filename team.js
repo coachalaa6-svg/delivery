@@ -35,13 +35,17 @@ function login(){show(el('h2','ادخل بصفتك'),btn('🏢 مدير الشر
 
 function sign(role,isNew){
  const boss=role==='manager',m=field('اسم المستخدم'),p=field('كلمة السر','password'),p2=field('أكد كلمة السر','password'),e=el('p'),rem=el('input'),remL=el('label','تذكرني');rem.type='checkbox';rem.checked=true;rem.style.cssText='width:auto;min-height:0;margin:0 8px';remL.prepend(rem);
+ const inv=field('كود الدعوة (لو معاك)');
  const go=async()=>{if(isNew&&p.value!==p2.value)return e.textContent='كلمتين السر مش زي بعض';
-  try{enter(await api(isNew?'register':'login',{name:m.value,pass:p.value,role}),rem.checked)}catch(x){e.textContent=x.message||'راجع النت'}};
+  try{const j=await api(isNew?'register':'login',{name:m.value,pass:p.value,role,invite:inv.value});
+   if(j.code)return show(el('h2','كود استرجاع حسابك'),el('h1',j.code),el('p','صوّره أو اكتبه. هتحتاجه لو نسيت كلمة السر.'),btn('حفظته، ادخل',()=>enter(j,rem.checked),'go wide'));enter(j,rem.checked)}catch(x){e.textContent=x.message||'راجع النت'}};
  const forgot=async()=>{if(!m.value.trim())return e.textContent='اكتب اسم المستخدم الأول';
   try{await api('forgot',{name:m.value});e.textContent='لو الاسم صح، الطلب وصل لمديرك. كلمه علشان يديك كلمة سر مؤقتة.'}catch{e.textContent='راجع النت'}};
- show(el('h2',isNew?'حساب مدير جديد':boss?'دخول المدير':'دخول مندوب الشحن'),m,p,...(isNew?[p2]:[]),remL,btn(isNew?'إنشاء الحساب':'دخول',go,'go wide'),
-  ...(boss?[btn(isNew?'عندي حساب':'إنشاء حساب جديد',()=>sign(role,!isNew),'wide')]:[btn('نسيت كلمة السر',forgot,'wide')]),btn('رجوع',login,'wide'),e)}
+ show(el('h2',isNew?'حساب مدير جديد':boss?'دخول المدير':'دخول مندوب الشحن'),m,p,...(isNew?[p2,inv]:[]),remL,btn(isNew?'إنشاء الحساب':'دخول',go,'go wide'),
+  ...(boss&&!isNew?[btn('نسيت كلمة السر',recover,'wide')]:[]),...(boss?[btn(isNew?'عندي حساب':'إنشاء حساب جديد',()=>sign(role,!isNew),'wide')]:[btn('نسيت كلمة السر',forgot,'wide')]),btn('رجوع',login,'wide'),e)}
 
+function recover(){const m=field('اسم المستخدم'),c=field('كود الاسترجاع'),p=field('كلمة سر جديدة','password'),e=el('p');
+ show(el('h2','استرجاع حساب المدير'),m,c,p,btn('غيّر كلمة السر',async()=>{try{await api('recover',{name:m.value,code:c.value,pass:p.value});sign('manager')}catch(x){e.textContent=x.message}},'go wide'),btn('رجوع',login,'wide'),e)}
 function newPass(){const p=field('كلمة سر جديدة (8 على الأقل)','password'),p2=field('أكدها','password'),e=el('p');
  show(el('h2','اختار كلمة سر جديدة'),p,p2,btn('احفظ',async()=>{if(p.value!==p2.value)return e.textContent='كلمتين السر مش زي بعض';
   try{await api('changePass',{pass:p.value});enter({...me,temp:0},!!localStorage.getItem('me'))}catch(x){e.textContent=x.message}},'go wide'),out(),e)}
@@ -76,6 +80,16 @@ function wallet(w){const ret=w.filter(x=>x.status==='مرتجع'),ok=w.filter(x=
   ...w.map(x=>el('p',`${x.status==='مرتجع'?'مرتجع':'اتسلم'} | ${x.name||''} | ${x.paid||0} ج`)));return box}
 
 function manager(){
+ const report=el('div'),stopped=el('div');let last=[];
+ function assign(d){const x=el('details'),f=[['name','اسم العميل'],['phone','موبايله'],['addr','العنوان'],['amount','المبلغ']].map(([k,p])=>[k,field(p)]),sel=el('select');
+  sel.append(...S.areas.map(a=>el('option',a)));x.append(el('summary','📤 ابعتله أوردر'),...f.map(y=>y[1]),sel,btn('ابعت',async()=>{const o={area:sel.value,mark:'',loc:'',support:'',info:'من المدير'};for(const[k,i]of f)o[k]=i.value.trim();
+   if(!o.phone||!o.addr)return say('اكتب الموبايل والعنوان');try{await api('assign',{driver:d.id,order:o});f.forEach(y=>y[1].value='');say('الأوردر اتبعت')}catch(e){say(e.message)}},'go wide'));return x}
+ const rows=()=>last.flatMap(d=>{const x=JSON.parse(d.data||'{}');return[...(x.orders||[]).map(o=>[d,o,'معاه']),...(x.done||[]).map(o=>[d,o,o.status])]});
+ const csv=()=>{const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+  const text='\ufeff'+[['المندوب','الحالة','السبب','العميل','الموبايل','المنطقة','العنوان','المطلوب','المدفوع','التاريخ'],...rows().map(([d,o,s])=>[d.name,s,o.reason,o.name,o.phone,o.area,o.addr,o.amount,o.paid,o.t?new Date(o.t).toLocaleDateString('en-CA'):''])].map(r=>r.map(cell).join(',')).join('\n');
+  const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='report.csv';document.body.append(a);a.click();a.remove()};
+ const daily=()=>{const today=new Date().toDateString();report.replaceChildren(el('h2','تقرير النهارده'),...last.map(d=>{const x=JSON.parse(d.data||'{}'),t=(x.done||[]).filter(o=>new Date(o.t).toDateString()===today),ok=t.filter(o=>o.status!=='مرتجع');
+   return el('p',`${d.name}: اتسلم ${ok.length} | مرتجع ${t.length-ok.length} | معاه ${(x.orders||[]).length} | حصّل ${t.reduce((s,o)=>s+(Number(o.paid)||0),0)} ج`)}),btn('⬇️ تصدير Excel (CSV)',csv,'go wide'))};
  const cname=field('اسم الشركة (هيبقى اسم التطبيق)'),share=el('details'),qr=el('div'),url=new URL('install.html?c='+me.id,location.href).href;
  qr.style.cssText='background:#fff;padding:14px;width:fit-content;margin:auto';share.append(el('summary','📲 رابط و QR تحميل تطبيق شركتك'),qr,link('افتح صفحة التحميل',url,'wide'),btn('انسخ الرابط',()=>navigator.clipboard.writeText(url).then(()=>say('اتنسخ'))));
  const lib=el('script');lib.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';lib.onload=()=>new QRCode(qr,{text:url,width:220,height:220});document.head.append(lib);
@@ -96,18 +110,19 @@ function manager(){
     say('اتحفظ');if(!d){n.value=pw.value=ph.value=no.value=f.value='';photo=undefined}full=true;load()}catch(e){say(e.message)}},'go wide'));
   if(d){ph.value=d.phone||'';no.value=d.note||''}return x}
  const list=el('div'),chats={};
- const row=(o,s)=>el('p',[s,o.name,o.phone,o.area,o.addr,o.support?'خدمة العملاء: '+o.support:'',(o.paid||o.amount||'0')+' ج'].filter(Boolean).join(' | '));
+ const row=(o,s)=>el('p',[s,o.reason,o.name,o.phone,o.area,o.addr,o.support?'خدمة العملاء: '+o.support:'',(o.paid||o.amount||'0')+' ج'].filter(Boolean).join(' | '));
  const load=async()=>{let r;try{r=await api('admin',{full});full=false}catch{return say('مش قادر أحدث البيانات، راجع النت')}
   if(r.phone&&!mine.value&&document.activeElement!==mine)mine.value=r.phone;
   setLogo(r.logo);setBrand(r.company,me.id);track(r.drivers);
   if(r.company&&!cname.value&&document.activeElement!==cname)cname.value=r.company;
+  last=r.drivers;daily();stopped.replaceChildren(...(r.off||[]).map(x=>btn('▶️ رجّع '+x.name,async()=>{await api('offDriver',{driver:x.id,on:true});load()},'wide')));
   for(const d of r.drivers){
    if(d.photo)pics[d.id]=d.photo;
    let c=chats[d.id];
    if(!c){const card=el('details','','o'),head=el('summary'),body=el('div'),ch=chat(d.id,load);
     const tp=field('كلمة سر مؤقتة (8 على الأقل)'),rs=el('details');
     rs.append(el('summary','تغيير كلمة السر'),tp,btn('غيّرها',async()=>{try{await api('resetPass',{driver:d.id,pass:tp.value});say('اتغيرت. ابعت الكلمة المؤقتة لمندوب الشحن.');tp.value='';load()}catch(x){say(x.message)}},'go wide'));
-    card.append(head,body,form(d),rs,ch.box,twice('🗑 امسح المحادثة',async()=>{await api('delMsg',{driver:d.id});load()}),
+    card.append(head,body,assign(d),form(d),rs,twice('⛔ إيقاف المندوب',async()=>{await api('offDriver',{driver:d.id});card.remove();delete chats[d.id];load()}),ch.box,twice('🗑 امسح المحادثة',async()=>{await api('delMsg',{driver:d.id});load()}),
      twice('♻️ تصفير المحفظة من غير توريد',async()=>{await api('resetWallet',{driver:d.id});load()}));list.append(card);c=chats[d.id]={head,body,ch}}
    const data=JSON.parse(d.data||'{}'),orders=data.orders||[],done=data.done||[],back=done.filter(o=>o.status==='مرتجع');
    c.head.textContent=(d.reset?'🔑 طالب كلمة سر جديدة — ':'')+`${d.name}: معاه ${orders.length}، سلّم ${done.length-back.length}، مرتجع ${back.length}`;
@@ -124,6 +139,14 @@ function manager(){
    c.ch.show(r.messages)}};
  panel.append(el('h1','متابعة المناديب'),mine,btn('احفظ رقمي',async()=>{try{await api('setPhone',{phone:mine.value});say('اتحفظ، هيظهر عند مناديبك')}catch(e){say(e.message)}},'go wide'),bell(),form(),cname,btn('احفظ اسم الشركة',async()=>{try{await api('setName',{name:cname.value});setBrand(cname.value.trim(),me.id);say('اتحفظ')}catch{say('الاسم ماتحفظش')}},'go wide'),logoBox,share,area,list,out());document.body.append(panel);
  if(window.maplibregl)try{live=new maplibregl.Map({container:area,style:'https://tiles.openfreemap.org/styles/liberty',center:[30.12,31.15],zoom:11});live.addControl(new maplibregl.NavigationControl(),'top-left')}catch{area.hidden=true}else area.hidden=true;panel.prepend($('msg'));
+ const tabs=el('div'),panes=[];tabs.style.cssText='display:flex;gap:4px;position:sticky;top:0;z-index:5';
+ const open_=i=>{panes.forEach((p,j)=>{p[0].hidden=i!==j;p[1].className=i===j?'go':''});live&&live.resize()};
+ const h=panel.querySelector('h1'),rest=[...panel.children].filter(x=>x!==h&&x.id!=='msg');
+ const code=btn('🔑 طلّع كود استرجاع جديد',async()=>{try{code.textContent='الكود: '+(await api('newCode')).code+' (احفظه)'}catch{say('محتاج نت')}},'wide');
+ for(const name of ['🛵 المناديب','🗺 الخريطة','📊 التقرير','⚙️ الإعدادات']){const i=panes.length,b=btn(name,()=>open_(i));b.style.flex=1;tabs.append(b);panes.push([el('div'),b])}
+ for(const x of rest){const i=x===area?1:x===list||x.textContent.startsWith('ضيف مندوب')?0:3;panes[i][0].append(x)}
+ panes[0][0].append(stopped);panes[2][0].append(report);panes[3][0].append(code,el('p','🔒 صور البوالص بتتبعت لجوجل علشان تتقرا، وعلى الخطة المجانية ممكن جوجل تستخدمها في تحسين خدماتها.'));
+ panel.append(tabs,...panes.map(p=>p[0]));open_(0);
  load();setInterval(load,15000)}
 
 // لو الصوت راجع خام من غير رأس WAV نضيفه
@@ -172,10 +195,16 @@ function driver(){
   pay.replaceChildren(...(waiting?[el('p','⏳ مستني المدير يأكد الاستلام')]:w.length?[twice(`أنا وردت ${total(w)} ج`,async()=>{if(!await push())throw new Error('محتاج نت');await api('handover');await push()},'go wide')]:[]),
    ...(cache.last&&localStorage.getItem('seen:'+me.id)!==String(cache.last.settled)?[el('p',`✅ آخر توريد اتأكد: ${cache.last.total} ج`),btn('✖ امسح الإشعار ده',()=>{localStorage.setItem('seen:'+me.id,cache.last.settled);paint()},'wide')]:[]),
    ...(done.length?[twice('🗑 امسح الأوردرات المتسلمة',async()=>{if(!await push())throw new Error('اتصل بالنت الأول علشان الفلوس تتسجل');S.done=[];save();render();renderDone();paint()})]:[]))};
- const push=async()=>{const done=(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}));
-  try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done},full,...pos});
+ let got=[],ready=!!(S.orders.length||(S.done||[]).length);
+ const push=async()=>{if(!ready){try{const x=(await api('restore')).data;if(x&&!S.orders.length&&!(S.done||[]).length){const o=JSON.parse(x);S.orders=o.orders||[];S.done=o.done||[];old();render();renderDone()}ready=true}catch{paint();return false}}
+  const done=(S.done||[]).map(({img,...o})=>({...o,paid:digits(String(o.paid||'0'))}));
+  try{const r=await api('sync',{data:{orders:S.orders.map(({img,...o})=>o),done},full,got,...pos});
+  S.got=S.got||[];let added=0;for(const x of r.inbox||[]){if(!S.got.includes(x.id)){S.orders.push(JSON.parse(x.data));S.got.push(x.id);added++}}got=(r.inbox||[]).map(x=>x.id);
+  if(added){S.got=S.got.slice(-50);old();render();say('المدير بعتلك أوردر جديد');notify('أوردر جديد من المدير')}
   cache={wallet:r.wallet,last:r.last,messages:r.messages,sent:done.map(o=>o.t)};localStorage.setItem(KEY_,JSON.stringify(cache));full=false;setLogo(r.profile.logo);setBrand(r.company,r.boss_id);apply(r.profile);paint();c.show(r.messages);return true}catch{paint();return false}};
  addEventListener('online',push);addEventListener('offline',paint);
+ const fin=window.finish;window.finish=(o,status,paid)=>{if(status!=='مرتجع')return fin(o,status,paid);const box=el('div','','o');box.style.cssText='position:fixed;left:12px;right:12px;top:20%;z-index:6000;border-radius:24px;padding:14px;box-shadow:0 10px 40px #0008';
+  box.append(el('h2','سبب المرتجع'),...['العميل رفض','مش بيرد','العنوان غلط','أجّل الاستلام','المنتج مش مطابق'].map(x=>btn(x,()=>{box.remove();o.reason=x;fin(o,status,paid);paint()},'wide')),btn('إلغاء',()=>box.remove()));document.body.append(box)};
  const c=chat(me.id,push),d=el('details'),main=document.querySelector('main');
  const old=save;window.save=()=>{old();clearTimeout(tick);tick=setTimeout(push,3000)};
  navigator.geolocation.watchPosition(g=>{pos={lat:g.coords.latitude,lng:g.coords.longitude,seen:new Date().toISOString()};setPos([pos.lat,pos.lng])},
