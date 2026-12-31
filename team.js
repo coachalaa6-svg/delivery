@@ -240,7 +240,17 @@ function driver(){
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
  $('add').addEventListener('click',()=>{if(!$('name').value&&!$('phone').value){form.hidden=true;$('add').textContent='تأكيد وحفظ الأوردر';tab('list')}});
- window.onRead=()=>{form.hidden=false;say('راجع البيانات، عدّل لو محتاج، ودوس تأكيد.');form.scrollIntoView()};
+ const warn=el('div','','o');warn.hidden=true;form.prepend(warn);
+ // فحص الأرقام قبل التأكيد
+ const check=()=>{const v=k=>digits($(k).value).replace(/[^\d+]/g,'').replace(/^\+?20(?=1\d{9}$)/,'0'),p=v('phone'),sup=v('support'),bad=[];
+  const mark=(k,m)=>{$(k).style.outline=m?'3px solid #e5484d':'';if(m)bad.push(m)};
+  mark('phone',/^01[0125]\d{8}$/.test(p)?'':'رقم العميل مش 11 رقم صح، قارنه بالبوليصة');
+  mark('support',!sup?'رقم خدمة العملاء ما اتقراش':sup===p?'رقم خدمة العملاء هو نفسه رقم العميل':sup.length<5?'رقم خدمة العملاء ناقص':'');
+  mark('addr',$('addr').value.trim()?'':'العنوان فاضي');
+  if(S.orders.some(o=>o!==editing&&digits(o.phone)===p&&p))bad.push('فيه أوردر تاني بنفس رقم العميل، اتأكد إنه مش متكرر');
+  warn.hidden=!bad.length;warn.replaceChildren(...bad.map(x=>el('p','⚠️ '+x)))};
+ form.addEventListener('input',check);$('add').addEventListener('click',()=>{if(!$('phone').value){warn.hidden=true;for(const k of ['phone','support','addr'])$(k).style.outline=''}});
+ window.onRead=()=>{form.hidden=false;check();say('راجع البيانات، عدّل لو محتاج، ودوس تأكيد.');form.scrollIntoView()};
  window.onEdit=()=>{form.hidden=false;tab('new')};tab('list');push();setInterval(push,30000)}
 
 if(!me)return login();
