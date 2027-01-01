@@ -14,6 +14,30 @@ const css=el('style');css.textContent=`#gate{background:linear-gradient(165deg,#
 #gate .brand{color:#fff;-webkit-text-fill-color:#fff;margin-top:20px;font-size:1.9rem}#gate .sub{color:#fff;text-align:center;margin-bottom:36px}
 #gate .card{background:#fff;border-radius:26px;padding:20px;box-shadow:0 16px 40px #05489c44;text-align:center}
 #gate .role{display:block;width:100%;border-radius:20px!important;padding:18px!important;margin:12px 0;font-size:1.15rem;white-space:pre-line}`;document.head.append(css);
+const ic=p=>`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2306185c'%3E${p}%3C/svg%3E")`;
+css.textContent+=`
+body{background:linear-gradient(#0a4fd0,#2f8cf0 180px,#d6eaff 420px,#e8f4ff) fixed}
+#gate{background:url(foot.jpg) bottom/100% auto no-repeat,url(head-login.jpg) top/100% auto no-repeat,linear-gradient(#0a62e6,#0a55cf)}
+#gate .brand,#gate .sub{text-shadow:0 2px 8px #002a7a}#gate .brand{margin:0 auto;font-size:2.4rem}#gate .sub{font-size:1.15rem;margin:0 auto 14px}#gate>img{width:110px!important;border:3px solid #fff;box-shadow:0 0 26px #7cc4ff}
+#gate .card{background:linear-gradient(#fff,#e6f0ff);border:3px solid #9ed0ff;box-shadow:0 0 28px #6bb8ff,0 14px 30px #002a7a66;margin-bottom:60px}
+#gate .role{min-height:104px;border-radius:24px!important;text-align:center;font-size:1rem;border:3px solid #fff!important;background:url(i-boss.png) left 6px center/84px no-repeat,linear-gradient(#fff,#e4efff)!important;padding-left:88px!important}
+#gate .role.go{background:url(i-driver.png) left 6px center/88px no-repeat,linear-gradient(90deg,#17cf7a,#0a8fe0 45%,#0643c9)!important}
+#gate .role::first-line{font-size:1.5rem;font-weight:800}
+#gate input[placeholder]{background:${ic("%3Ccircle cx='12' cy='7' r='5'/%3E%3Cpath d='M3 22c0-12 18-12 18 0z'/%3E")} left 20px center/22px no-repeat,linear-gradient(#fff,#e4efff)!important}
+#gate input[type=password]{background-image:${ic("%3Crect x='4' y='10' width='16' height='12' rx='2'/%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h-3V7a2 2 0 0 0-4 0v3z'/%3E")},linear-gradient(#fff,#e4efff)!important}
+main{background:url(head-driver.jpg) top/100% auto no-repeat,linear-gradient(#cfe5ff,#e4f1ff)!important;border-radius:0!important;border:0!important;box-shadow:none!important}
+main>#logo{border:3px solid #fff;box-shadow:0 0 18px #4aa8ff}main>h1{margin:0;font-size:2.2rem;text-shadow:0 0 10px #fff,0 0 4px #fff}
+main>.o,#panel .o{background:linear-gradient(#fff,#e8f2ff);border:3px solid #9ed0ff;box-shadow:0 4px 16px #1673ff55;border-radius:999px}#panel .o{border-radius:24px}
+body>nav{background:linear-gradient(#2f8cf0,#0643c9)!important;border-radius:26px 26px 0 0;border-top:3px solid #9ed0ff;padding-top:10px!important}
+body>nav button{border-radius:20px!important;font-size:.9rem;padding:8px 2px}
+body>nav button.go{background:linear-gradient(#2f9bff,#0643c9)!important}
+#gate h2{border:0!important;padding:0!important;text-align:center;font-size:1.5rem}
+.go{box-shadow:0 0 0 2px #7cc4ff,0 5px 0 #05358f,0 0 18px #3da5ff99!important}
+main .maplibregl-map{border:4px solid #9ed0ff;border-radius:20px;box-shadow:0 0 18px #4aa8ff88}
+#gate:has(input){background:url(foot.jpg) bottom/100% auto no-repeat,var(--van,url(head-van.jpg)) top/100% auto no-repeat,linear-gradient(#0a62e6,#0a55cf)}
+main{background-image:var(--drv,url(head-driver.jpg)),linear-gradient(#cfe5ff,#e4f1ff)!important}
+#panel{background:var(--drv,url(head-driver.jpg)) top/100% auto no-repeat,linear-gradient(#cfe5ff,#e4f1ff)}#panel>h1{margin-top:40px;text-shadow:0 0 10px #fff,0 0 4px #fff}
+`;
 css.textContent+='[hidden]{display:none!important}';
 const show=(...x)=>{const card=el('div','','card');card.append(...x);const l=localStorage.getItem('logo'),pic=el('img');if(l){pic.src=l;pic.style.cssText='display:block;margin:0 auto;width:96px;border-radius:24px'}
  gate.replaceChildren(...(l?[pic]:[]),el('h1',localStorage.getItem('brand')||'خط سير التوصيل','brand'),el('p','إدارة المناديب والأوردرات','sub'),card);document.body.append(gate);
@@ -25,9 +49,15 @@ function setLogo(url){if(!url)return;localStorage.setItem('logo',url);
  document.querySelectorAll('link[rel*=icon]').forEach(x=>x.remove());
  const add=(rel,href)=>{const l=el('link');l.rel=rel;l.href=href;document.head.append(l)};add('icon',url);add('apple-touch-icon',url);
 }
-function setBrand(name,c){if(c){document.querySelectorAll('link[rel=manifest]').forEach(x=>x.remove());const l=el('link');l.rel='manifest';l.href=URL_+'/m?c='+c;document.head.append(l);localStorage.setItem('company',c)}
+// اسم الشركة على العربية وصندوق المندوب
+function paintArt(name){if(!name)return;for(const[src,v,x,y,w,size]of[['head-van.jpg','--van',106,295,62,40],['head-driver.jpg','--drv',118,109,40,30]]){const im=new Image();im.onload=()=>{
+ const c=el('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+ let f=size;do g.font=`800 ${f}px Cairo,sans-serif`;while(g.measureText(name).width>w&&--f>9);g.fillText(name,x,y);
+ document.documentElement.style.setProperty(v,`url(${c.toDataURL('image/jpeg',.85)})`)};im.src=src}}
+function setBrand(name,c){paintArt(name);if(c){document.querySelectorAll('link[rel=manifest]').forEach(x=>x.remove());const l=el('link');l.rel='manifest';l.href=URL_+'/m?c='+c;document.head.append(l);localStorage.setItem('company',c)}
  if(name){localStorage.setItem('brand',name);document.title=name;const h=document.querySelector('main h1');if(h)h.textContent=name}}
 setBrand(localStorage.getItem('brand'),localStorage.getItem('company'));
+{const c=Number(new URLSearchParams(location.search).get('c'));if(c)fetch(URL_+'/brand?c='+c).then(r=>r.json()).then(x=>{setBrand(x.name,c);if(x.logo)setLogo(URL_+'/icon?c='+c);const h=document.querySelector('#gate .brand');if(h)h.textContent=x.name}).catch(()=>{})}
 async function square(f){const im=await createImageBitmap(f),c=el('canvas');c.width=c.height=192;const k=192/Math.max(im.width,im.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,192,192);
  x.drawImage(im,(192-im.width*k)/2,(192-im.height*k)/2,im.width*k,im.height*k);return c.toDataURL('image/png')}
 setLogo(localStorage.getItem('logo'));
