@@ -299,7 +299,11 @@ function driver(){
   const goal=num('تمن الرخصة',l.goal),add=num('حوّشت كام دلوقتي؟'),a=date(l.me),b=date(l.bike);
   const box=overlay('🪪 حصالة ورخص',el('p',`حوّشت ${l.saved} ج`+(l.goal?` | فاضل ${Math.max(0,l.goal-l.saved)} ج`:'')),goal,add,el('p','انتهاء رخصة القيادة'),a,el('p','انتهاء رخصة الموتوسيكل'),b,
    btn('احفظ',()=>{l.goal=+goal.value||0;l.saved=Math.max(0,l.saved+(+add.value||0));l.me=a.value;l.bike=b.value;save();box.remove();say('اتحفظ')},'go wide'))};
- panes.money[0].append(btn('📚 سجل أيامي وتوريداتي',()=>showHistory({}),'wide'),btn('🪪 حصالة الرخصة ومواعيدها',jar,'wide'));panes.more[0].prepend(sos);
+ const passBox=()=>{const o=field('كلمة السر الحالية','password'),n=field('الجديدة (8 على الأقل)','password'),n2=field('أكد الجديدة','password'),e=el('p');
+  const box=overlay('🔐 تغيير كلمة السر',o,n,n2,btn('👁 إظهار / إخفاء',()=>{for(const i of [o,n,n2])i.type=i.type==='password'?'text':'password'},'wide'),btn('احفظ',async()=>{
+   if(n.value!==n2.value)return e.textContent='كلمتين السر مش زي بعض';
+   try{await api('changePass',{old:o.value,pass:n.value});box.remove();say('كلمة السر اتغيرت ✅')}catch(x){e.textContent=x.message||'محتاج نت'}},'go wide'),e)};
+ panes.money[0].append(btn('📚 سجل أيامي وتوريداتي',()=>showHistory({}),'wide'),btn('🪪 حصالة الرخصة ومواعيدها',jar,'wide'));panes.more[0].prepend(sos);panes.more[0].append(btn('🔐 غيّر كلمة السر',passBox,'wide'));
  licText(S.lic).forEach(x=>panes.list[0].prepend(el('p',x)));
  // اللوكيشن أوتوماتيك: من تسليمات الشركة السابقة، ولو مفيش نبحث بالعنوان (تقريبي)
  const norm=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
