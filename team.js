@@ -36,6 +36,16 @@ body>nav button.go{background:linear-gradient(#2f9bff,#0643c9)!important}
 main .maplibregl-map{border:4px solid #9ed0ff;border-radius:20px;box-shadow:0 0 18px #4aa8ff88}
 #gate:has(input){background:url(foot.jpg) bottom/100% auto no-repeat,var(--van,url(head-van.jpg)) top/100% auto no-repeat,linear-gradient(#0a62e6,#0a55cf)}
 main{background-image:var(--drv,url(head-driver.jpg)),linear-gradient(#cfe5ff,#e4f1ff)!important}
+#panel>h1{background:linear-gradient(90deg,#0643c9,#2f8cf0);color:#fff!important;-webkit-text-fill-color:#fff;border-radius:999px;padding:8px 0;border:3px solid #9ed0ff;font-size:1.6rem}
+#panel>div:not(#msg)>div:first-child button,#panel button{min-height:52px}
+#panel label.b,main label.b{display:block;border-radius:24px!important;padding:14px!important;cursor:pointer}
+input[type=file]{background:none!important;border:0!important;box-shadow:none!important;width:100%;font-size:.85rem}
+input[type=file]::file-selector-button{background:linear-gradient(90deg,#00c795,#0754e8);color:#fff;border:0;border-radius:999px;padding:10px 18px;margin-inline-end:10px;font-weight:700}
+.o h2,#panel h2{border:0!important;padding:6px 12px!important;text-align:center;color:#fff!important;background:linear-gradient(90deg,#0643c9,#2f8cf0);border-radius:999px;font-size:1.1rem}
+details.o,#panel details.o{border-radius:24px!important;padding:8px;margin-top:12px}
+#panel p,main .o p{background:#fff;border:1px solid #bcdcff;border-radius:14px;padding:8px 12px;margin:6px 0}
+.log{background:#dcecff;border-radius:18px;padding:6px}.log p{border:0!important}.log p.mine{background:linear-gradient(90deg,#0a8fe0,#0643c9)!important;color:#fff}
+.tabhead{background:linear-gradient(90deg,#0643c9,#2f8cf0);color:#fff;text-align:center;border-radius:20px;border:3px solid #9ed0ff;padding:10px;margin:10px 0;font-size:1.25rem;font-weight:800;box-shadow:0 0 16px #4aa8ff88}
 #panel{background:var(--drv,url(head-driver.jpg)) top/100% auto no-repeat,linear-gradient(#cfe5ff,#e4f1ff)}#panel>h1{margin-top:40px;text-shadow:0 0 10px #fff,0 0 4px #fff}
 `;
 css.textContent+='[hidden]{display:none!important}';
@@ -126,10 +136,17 @@ function wallet(w){const ret=w.filter(x=>x.status==='مرتجع'),ok=w.filter(x=
  box.append(el('h2','المطلوب توريده: '+total(w)+' ج'),el('p',`اتسلم ${ok.length}: ${total(ok)} ج`),el('p',`مرتجع ${ret.length}: ${total(ret)} ج شحن`),
   ...w.map(x=>el('p',`${x.status==='مرتجع'?'مرتجع':'اتسلم'} | ${x.name||''} | ${x.paid||0} ج`)));return box}
 
+async function shrinkBig(file){const im=await createImageBitmap(file),k=Math.min(1,1600/Math.max(im.width,im.height)),c=el('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+
 function manager(){
- const report=el('div'),stopped=el('div');let last=[],showMap=()=>{};
+ const sum=el('div','','o');sum.style.cssText='border-radius:24px;padding:10px';const report=el('div'),stopped=el('div');let last=[],showMap=()=>{};
  function assign(d){const x=el('details'),f=[['name','اسم العميل'],['phone','موبايله'],['addr','العنوان'],['amount','المبلغ']].map(([k,p])=>[k,field(p)]),sel=el('select');
-  sel.append(...S.areas.map(a=>el('option',a)));x.append(el('summary','📤 ابعتله أوردر'),...f.map(y=>y[1]),sel,btn('ابعت',async()=>{const o={area:sel.value,mark:'',loc:'',support:'',info:'من المدير'};for(const[k,i]of f)o[k]=i.value.trim();
+  sel.append(...S.areas.map(a=>el('option',a)));const pic=el('input');pic.type='file';pic.accept='image/*';pic.onchange=async()=>{const file=pic.files[0];if(!file)return;say('بقرا البوليصة...');
+   const img=(await shrinkBig(file)).split(',')[1],q='بوليصة شحن مصرية. رد بـ JSON بس: {"name":"","phone":"","addr":"","amount":""} name اسم المستلم، phone موبايله، addr العنوان كامل، amount المطلوب تحصيله. اللي مش واضح سيبه فاضي.';
+   for(const model of ['gemini-3.5-flash','gemini-3.5-flash-lite']){try{const j=await api('read',{model,req:JSON.stringify({contents:[{parts:[{text:q},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json'}})});
+     const v=JSON.parse(j.candidates[0].content.parts[0].text);for(const[k,i]of f)i.value=v[k]||'';return say('راجع البيانات واختار المنطقة ودوس ابعت')}catch{}}
+   say('معرفتش أقرا البوليصة، جرّب تاني أو اكتب بإيدك')};
+  x.append(el('summary','📤 ابعتله أوردر'),el('small','📷 صوّر البوليصة والبيانات تتملي'),pic,...f.map(y=>y[1]),sel,btn('ابعت',async()=>{const o={area:sel.value,mark:'',loc:'',support:'',info:'من المدير'};for(const[k,i]of f)o[k]=i.value.trim();
    if(!o.phone||!o.addr)return say('اكتب الموبايل والعنوان');try{await api('assign',{driver:d.id,order:o});f.forEach(y=>y[1].value='');say('الأوردر اتبعت')}catch(e){say(e.message)}},'go wide'));return x}
  const rows=()=>last.flatMap(d=>{const x=JSON.parse(d.data||'{}');return[...(x.orders||[]).map(o=>[d,o,'معاه']),...(x.done||[]).map(o=>[d,o,o.status])]});
  const csv=()=>{const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
@@ -166,7 +183,8 @@ function manager(){
   if(r.phone&&!mine.value&&document.activeElement!==mine)mine.value=r.phone;
   setLogo(r.logo);setBrand(r.company,me.id);track(r.drivers);
   if(r.company&&!cname.value&&document.activeElement!==cname)cname.value=r.company;
-  last=r.drivers;daily();details(r.drivers);stopped.replaceChildren(...(r.off||[]).map(x=>btn('▶️ رجّع '+x.name,async()=>{await api('offDriver',{driver:x.id,on:true});load()},'wide')));
+  last=r.drivers;daily();{const today=new Date().toDateString(),all=last.map(d=>JSON.parse(d.data||'{}')),done=all.flatMap(x=>x.done||[]).filter(o=>new Date(o.t).toDateString()===today),back=done.filter(o=>o.status==='مرتجع').length;
+   sum.replaceChildren(el('h2','ملخص النهارده'),el('p',`✅ اتسلم ${done.length-back}  |  ↩️ مرتجع ${back}  |  📦 لسه ${all.reduce((n,x)=>n+(x.orders||[]).length,0)}`),el('p',`💰 فلوس مع المناديب: ${Math.round(r.wallet.reduce((n,x)=>n+(x.paid||0),0))} ج`))}details(r.drivers);stopped.replaceChildren(...(r.off||[]).map(x=>btn('▶️ رجّع '+x.name,async()=>{await api('offDriver',{driver:x.id,on:true});load()},'wide')));
   for(const d of r.drivers){
    if(d.photo)pics[d.id]=d.photo;
    let c=chats[d.id];
@@ -199,7 +217,7 @@ function manager(){
  const code=btn('🔑 كود لاسترجاع كلمة السر لو نسيتها',async()=>{try{code.textContent='الكود: '+(await api('newCode')).code+' (احفظه)'}catch{say('محتاج نت')}},'wide');
  for(const name of ['🛵 المناديب','🗺 الخريطة','📊 التقرير','⚙️ الإعدادات']){const i=panes.length,b=btn(name,()=>open_(i));b.style.flex=1;tabs.append(b);panes.push([el('div'),b])}
  for(const x of rest){const i=x===area?1:x===list||x.textContent.startsWith('ضيف مندوب')?0:3;panes[i][0].append(x)}
- panes[1][0].append(info);panes[0][0].append(stopped);panes[2][0].append(btn('📚 سجل الأيام والتوريدات',()=>showHistory(Object.fromEntries(last.map(d=>[d.id,d.name]))),'wide'),report);panes[3][0].append(code);
+ panes[1][0].append(info);panes[0][0].prepend(sum);panes[0][0].append(stopped);panes[2][0].append(btn('📚 سجل الأيام والتوريدات',()=>showHistory(Object.fromEntries(last.map(d=>[d.id,d.name]))),'wide'),report);panes[3][0].append(code);
  panel.append(tabs,...panes.map(p=>p[0]));
  // بعد الحفظ الخانة تستخبى ويفضل زرار تعديل
  var folds=[[mine,'📞 رقمك'],[cname,'🏢 الشركة']].map(([i,label])=>{const save=i.nextElementSibling,edit=btn('',()=>{edit.hidden=true;i.hidden=save.hidden=false},'wide');edit.hidden=true;save.after(edit);
@@ -308,6 +326,7 @@ function driver(){
  const h=document.querySelector('main h1');h&&h.after(stats);c.show(cache.messages);paint();if(h)h.after($('msg'));
  panes.new[0].prepend(el('p','📷 صوّر البوليصة، والبيانات هتتكتب لوحدها علشان تراجعها وتأكد.'));panes.money[0].prepend(purse);
  startBtn.textContent='🚀 ابدأ الرحلة';panes.list[0].prepend(startBtn);
+ for(const[k,t]of[['new','📷 أوردر جديد'],['money','💰 محفظتي'],['more','💬 التواصل مع المدير']])panes[k][0].prepend(el('div',t,'tabhead'));
  main.append(...Object.values(panes).map(p=>p[0]));main.style.paddingBottom='90px';document.body.append(bar);
  $('add').textContent='تأكيد وحفظ الأوردر';
  $('add').addEventListener('click',()=>{if(!$('name').value&&!$('phone').value){form.hidden=true;$('add').textContent='تأكيد وحفظ الأوردر';tab('list')}});
@@ -348,6 +367,24 @@ function driver(){
   finding=false;save();render()};
  $('add').addEventListener('click',()=>setTimeout(locate,300));addEventListener('online',locate);setTimeout(locate,4000);
  const learn=window.finish;window.finish=(o,status,paid)=>{learn(o,status,paid);if(status!=='مرتجع'&&pos.lat&&Date.now()-new Date(pos.seen)<60000)api('place',{keys:keysOf(o),lat:pos.lat,lng:pos.lng}).catch(()=>{})};
+ // كارت أصغر: الأزرار المهمة ظاهرة والباقي في المزيد، وكارت للأوردر الحالي
+ const now=el('div','','o');now.style.cssText='border-radius:24px;padding:12px';panes.list[0].prepend(now);
+ const draw=window.render;window.render=()=>{draw();
+  for(const d of $('list').querySelectorAll('.row')){const card=d.parentNode;if(card.dataset.m||!/وديني/.test(d.textContent))continue;card.dataset.m=1;
+   const more=el('details');more.append(el('summary','⋯ المزيد'));
+   for(const x of [...d.children])if(!/وديني|اتسلّم|مرتجع/.test(x.textContent)&&!String(x.href||'').startsWith('tel:'))more.append(x);
+   while(d.nextSibling)more.append(d.nextSibling);card.append(more)}
+  const o=sorted(S.orders)[0];now.hidden=!o;if(!o)return;
+  now.replaceChildren(el('h2','👉 الأوردر اللي عليه الدور'),el('p',[o.name,o.area,o.addr].filter(Boolean).join(' — ')),el('p','💰 '+(o.amount||0)+' ج'),
+   btn('🛵 وديني',()=>nav(o),'go wide'),link('📞 اتصل بالعميل','tel:'+digits(o.phone||''),'go wide'))};
+ render();
+ // تصوير كذا بوليصة ورا بعض وبعدين مراجعتهم واحدة واحدة
+ let shots=[];const multi=el('label','📚 صوّر كذا بوليصة (اختار صور كتير)','b wide'),mi=el('input'),cam=el('label','📸 صوّر بوليصة وضيفها للطابور','b wide'),ci=el('input'),start=btn('',()=>feed(),'go wide');
+ for(const i of [mi,ci]){i.type='file';i.accept='image/*';i.hidden=true}mi.multiple=true;ci.capture='environment';multi.append(mi);cam.append(ci);start.hidden=true;
+ const count=()=>{start.hidden=!shots.length;start.textContent=`✅ راجع البوالص (${shots.length})`};
+ const feed=()=>{if(!shots.length||$('snap').disabled)return;const f=shots.shift();count();$('snap').onchange({target:{files:[f],value:''}})};
+ mi.onchange=ci.onchange=e=>{shots.push(...e.target.files);e.target.value='';count()};panes.new[0].append(cam,multi,start);
+ $('add').addEventListener('click',()=>setTimeout(()=>{if(!$('phone').value&&shots.length){tab('new');feed()}},200));
  window.onEdit=()=>{form.hidden=false;tab('new')};tab('list');push();setInterval(push,30000)}
 
 if(!me)return login();
