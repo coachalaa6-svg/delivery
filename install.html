@@ -15,8 +15,10 @@ ul{list-style:none;padding:0;display:flex;gap:8px;margin:6px 0 14px}li{flex:1;ba
 <p>صوّر الكود بكاميرا الموبايل:</p><div id="qr"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-const API='https://delivery-api.alaaaboanas2021.workers.dev',c=Number(new URLSearchParams(location.search).get('c'))||0,ml=document.createElement('link');
-ml.rel='manifest';ml.href=c?API+'/m?c='+c:'manifest.json';document.head.append(ml);
+const API='https://delivery-api.alaaaboanas2021.workers.dev',P=new URLSearchParams(location.search),co=P.get('co'),ml=document.createElement('link');
+let c=Number(P.get('c'))||0;ml.rel='manifest';
+const useManifest=()=>{ml.href=c?API+'/m?c='+c:'manifest.json';document.head.append(ml)};
+if(c||co)fetch(API+'/brand?'+(c?'c='+c:'name='+encodeURIComponent(co))).then(r=>r.json()).then(x=>{c=c||x.id;useManifest();if(!c)return;document.title='تحميل '+x.name;document.querySelector('h1').textContent=x.name;if(x.logo)document.querySelector('img.i').src=API+'/icon?c='+c}).catch(useManifest);else useManifest();
 if(c)fetch(API+'/brand?c='+c).then(r=>r.json()).then(x=>{document.title='تحميل '+x.name;document.querySelector('h1').textContent=x.name;if(x.logo)document.querySelector('img.i').src=API+'/icon?c='+c}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 if(window.QRCode)new QRCode(document.getElementById('qr'),{text:location.href.split('#')[0],width:200,height:200});
